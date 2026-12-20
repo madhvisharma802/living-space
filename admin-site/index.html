@@ -3,9 +3,54 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Living Space Admin</title>
+  <title>Living Space Admin Login</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f1ec; display: flex; justify-content: center; padding-top: 80px; }
+    .box { background: #fff; padding: 32px; width: 320px; border: 1px solid #ddd; }
+    input, button { width: 100%; padding: 10px; margin-top: 10px; box-sizing: border-box; }
+    button { background: #2b2b2b; color: #fff; border: 0; cursor: pointer; }
+    #message { margin-top: 14px; font-size: 14px; }
+  </style>
 </head>
 <body>
-  <h1>Living Space - Admin Dashboard</h1>
+  <div class="box">
+    <h2>Living Space Admin</h2>
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button id="loginBtn">Log in</button>
+    <p id="message"></p>
+  </div>
+
+  <script>
+    const message = document.getElementById('message');
+
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+      message.textContent = 'Logging in...';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          message.textContent = data.error || 'Login failed';
+          return;
+        }
+        localStorage.setItem('adminToken', data.token);
+
+        const check = await fetch('/api/auth/me', {
+          headers: { Authorization: 'Bearer ' + data.token }
+        });
+        const me = await check.json();
+        message.textContent = 'Logged in as ' + me.email;
+      } catch (err) {
+        message.textContent = 'Could not reach the server';
+      }
+    });
+  </script>
 </body>
 </html>

@@ -16,9 +16,16 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.use('/admin', express.static(path.join(__dirname, '..', 'admin-site')));
+app.use('/api/auth', require('./routes/auth'));
 
+app.use('/admin', express.static(path.join(__dirname, '..', 'admin-site')));
 app.use(express.static(path.join(__dirname, '..', 'public-site')));
+
+// Catches errors so the server never crashes or leaks details
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong on the server' });
+});
 
 const PORT = process.env.PORT || 5000;
 
