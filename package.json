@@ -1,0 +1,13 @@
+{
+  "name": "living-space",
+  "version": "1.0.0",
+  "description": "Living Space real estate platform",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.0.0",
+    "express": "^5.0.0"
+  }
+}
