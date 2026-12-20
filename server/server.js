@@ -17,7 +17,8 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', require('./routes/auth'));
-
+app.use('/api/admin/properties', require('./routes/adminProperties'));
+app.use('/api/properties', require('./routes/properties'));
 app.use('/admin', express.static(path.join(__dirname, '..', 'admin-site')));
 app.use(express.static(path.join(__dirname, '..', 'public-site')));
 
