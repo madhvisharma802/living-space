@@ -295,3 +295,13 @@ function bindEnquiry(form, getExtra) {
     if (b) b.disabled = false;
   });
 }
+
+
+// Show a neutral picture if any photo fails to load
+(function () {
+  var FB = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#E8DED2"/><path d="M120 190h160v-60l-80-50-80 50z" fill="none" stroke="#795548" stroke-width="6"/></svg>');
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'IMG' && !t.dataset.fb) { t.dataset.fb = '1'; t.src = FB; }
+  }, true);
+})();

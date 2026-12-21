@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo manager | Living Space Admin</title>
+<style>
+:root{--ink:#262624;--line:#dcd6ca;--red:#a4402f;--moss:#5f6b52}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,'Segoe UI',sans-serif;background:#f1efeb;color:var(--ink);font-size:15px}
+header{background:var(--ink);color:#fff;padding:16px 28px;display:flex;gap:24px;align-items:center}
+header a{color:#cfc9bc}
+main{padding:24px 28px;max-width:1200px;margin:0 auto}
+input,select,button{font:inherit;padding:9px 11px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:4px}
+button{cursor:pointer}
+button.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.d{color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+.box{background:#fff;border:1px solid var(--line);padding:18px;margin-top:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.row input[type=text]{flex:1 1 220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:14px}
+.ph{border:1px solid var(--line);padding:10px;display:grid;gap:8px;background:#faf9f7}
+.ph .im{aspect-ratio:4/3;background:#ddd;overflow:hidden;position:relative}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .cv{position:absolute;left:6px;top:6px;background:var(--ink);color:#fff;padding:1px 10px;font-size:12px;border-radius:99px}
+.ph .acts{display:flex;gap:6px;flex-wrap:wrap}
+.ph input,.ph select{width:100%}
+.hide{display:none!important}
+#msg{margin-top:10px;min-height:22px;color:var(--moss);font-weight:500}
+#msg.err{color:var(--red)}
+</style></head><body>
+<header><a href="/admin/">&larr; Dashboard</a><strong>Photo manager</strong></header>
+<main>
+<div id="auth" class="box hide">Please log in at <a href="/admin/">/admin</a> first, then open this page again.</div>
+<div id="app" class="hide">
+<label for="prop"><b>Property</b></label><div class="row"><select id="prop" style="min-width:280px"></select></div>
+<div class="box"><b>Upload photos to this property</b>
+<div class="row"><select id="ucat" aria-label="Category"></select><input type="text" id="ucap" placeholder="Caption (optional)" maxlength="150"><input type="file" id="ufiles" multiple accept="image/jpeg,image/png,image/webp"><button class="p" id="upbtn">Upload</button></div>
+<p style="color:#777;margin-top:8px;font-size:13px">JPG, PNG or WebP, up to 5 MB each, 10 at a time. All photos in one upload share the category and caption you choose, and you can change them afterwards.</p></div>
+<div class="box"><b id="gh">Gallery</b><div id="msg" role="status"></div><div class="grid" id="grid"></div></div>
+</div></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pretty=s=>String(s||'other').replace(/[-_]+/g,' ').replace(/^./,c=>c.toUpperCase());
+const FB='data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#E8DED2"/><path d="M120 190h160v-60l-80-50-80 50z" fill="none" stroke="#795548" stroke-width="6"/></svg>');
+let cats=[],props=[],cur=null;
+function say(t,err){const m=$('#msg');m.textContent=t||'';m.className=err?'err':''}
+async function api(path,o={}){
+  const h={Authorization:'Bearer '+localStorage.getItem('adminToken')};
+  if(o.json){h['Content-Type']='application/json';o.body=JSON.stringify(o.json);delete o.json}
+  const r=await fetch(path,{...o,headers:h});
+  if(r.status===401){$('#app').classList.add('hide');$('#auth').classList.remove('hide');throw new Error('Please log in again at /admin')}
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Request failed');
+  return d;
+}
+const catOptions=sel=>cats.map(c=>`<option value="${esc(c)}" ${c===sel?'selected':''}>${esc(pretty(c))}</option>`).join('');
+function setCurrent(p){cur=p;const i=props.findIndex(x=>x._id===p._id);if(i>-1)props[i]=p;render()}
+function render(){
+  if(!cur)return;
+  const n=cur.images.length;
+  $('#gh').textContent=`Gallery for "${cur.title}" (${n} photo${n===1?'':'s'})`;
+  $('#grid').innerHTML=n?cur.images.map((im,i)=>`<div class="ph" data-id="${im._id}"><div class="im"><img src="${esc(im.url)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${FB}'">${i===0?'<span class="cv">Cover</span>':''}</div>
+  <input class="cap" value="${esc(im.caption||'')}" placeholder="Caption" maxlength="150" aria-label="Caption">
+  <select class="cat" aria-label="Category">${catOptions(im.category)}</select>
+  <div class="acts"><button class="save p">Save</button><button class="up" ${i===0?'disabled':''}>Move earlier</button><button class="dn" ${i===n-1?'disabled':''}>Move later</button><button class="cover" ${i===0?'disabled':''}>Make cover</button><button class="del d">Delete</button></div></div>`).join(''):'<p style="color:#777">No photos yet. Upload some above.</p>';
+}
+$('#prop').onchange=()=>{history.replaceState(null,'','?id='+$('#prop').value);setCurrent(props.find(p=>p._id===$('#prop').value));say('')};
+$('#upbtn').onclick=async()=>{
+  const files=$('#ufiles').files;
+  if(!files.length)return say('Choose at least one photo first',true);
+  const fd=new FormData();[...files].forEach(f=>fd.append('images',f));
+  fd.append('category',$('#ucat').value);fd.append('caption',$('#ucap').value);
+  $('#upbtn').disabled=true;say('Uploading...');
+  try{setCurrent(await api(`/api/admin/properties/${cur._id}/photos`,{method:'POST',body:fd}));$('#ufiles').value='';$('#ucap').value='';say('Photos uploaded')}
+  catch(e){say(e.message,true)}
+  $('#upbtn').disabled=false;
+};
+async function reorder(ids){
+  try{setCurrent(await api(`/api/admin/properties/${cur._id}/photos-order`,{method:'PUT',json:{order:ids}}));say('Order saved')}catch(e){say(e.message,true)}
+}
+$('#grid').onclick=async e=>{
+  const b=e.target.closest('button'),box=e.target.closest('.ph');if(!b||!box)return;
+  const id=box.dataset.id,ids=cur.images.map(i=>String(i._id)),i=ids.indexOf(id);
+  try{
+    if(b.classList.contains('save')){setCurrent(await api(`/api/admin/properties/${cur._id}/photos/${id}`,{method:'PATCH',json:{caption:box.querySelector('.cap').value,category:box.querySelector('.cat').value}}));say('Photo details saved')}
+    else if(b.classList.contains('up')&&i>0){[ids[i-1],ids[i]]=[ids[i],ids[i-1]];reorder(ids)}
+    else if(b.classList.contains('dn')&&i<ids.length-1){[ids[i+1],ids[i]]=[ids[i],ids[i+1]];reorder(ids)}
+    else if(b.classList.contains('cover')&&i>0){ids.splice(i,1);ids.unshift(id);reorder(ids)}
+    else if(b.classList.contains('del')&&confirm('Delete this photo? This cannot be undone.')){setCurrent(await api(`/api/admin/properties/${cur._id}/photos/${id}`,{method:'DELETE'}));say('Photo deleted')}
+  }catch(err){say(err.message,true)}
+};
+(async()=>{
+  if(!localStorage.getItem('adminToken'))return $('#auth').classList.remove('hide');
+  try{
+    [cats,props]=await Promise.all([api('/api/admin/image-categories'),api('/api/admin/properties')]);
+    $('#app').classList.remove('hide');
+    $('#ucat').innerHTML=catOptions('');
+    $('#prop').innerHTML=props.map(p=>`<option value="${p._id}">${esc(p.title)} (${p.images.length} photos)</option>`).join('');
+    const want=new URLSearchParams(location.search).get('id');
+    const first=props.find(p=>p._id===want)||props[0];
+    if(first){$('#prop').value=first._id;setCurrent(first)}else say('No properties yet. Add one in the dashboard first.')
+  }catch(e){if($('#auth').classList.contains('hide')&&$('#app').classList.contains('hide')){$('#auth').textContent=e.message;$('#auth').classList.remove('hide')}}
+})();
+</script></body></html>

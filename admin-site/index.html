@@ -445,8 +445,10 @@
                 <select data-cat="${i._id}">${CATS.map((c) => `<option value="${c}" ${(i.category || 'other') === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
                 <div class="row-btns">
                   ${idx > 0 ? `<button type="button" class="sm" data-cover="${i._id}">Set cover</button>` : '<button type="button" class="sm" data-save-img="' + i._id + '">Save label</button>'}
+${idx > 0 ? `<button type="button" class="sm" data-move="${i._id}" data-dir="-1">Earlier</button>` : ''}
+                  ${idx < imgs.length - 1 ? `<button type="button" class="sm" data-move="${i._id}" data-dir="1">Later</button>` : ''}
                   <button type="button" class="sm d" data-img="${i._id}">Delete</button>
-                </div>
+                  </div>
                 ${idx > 0 ? `<button type="button" class="sm" data-save-img="${i._id}">Save label</button>` : ''}
               </div>
             </div>
@@ -495,6 +497,19 @@
         try {
           editing = await api(`/api/admin/properties/${editing._id}/images/${saveId}`, { method: 'PATCH', json: { caption, category } });
           showImgs(); toast('Caption & category saved');
+        } catch (err) { $('#merr').textContent = err.message; }
+        return;
+      }
+
+     const moveId = e.target.dataset.move;
+      if (moveId) {
+        const ids = editing.images.map((i) => String(i._id));
+        const at = ids.indexOf(moveId), to = at + Number(e.target.dataset.dir);
+        if (at < 0 || to < 0 || to >= ids.length) return;
+        [ids[at], ids[to]] = [ids[to], ids[at]];
+        try {
+          editing = await api(`/api/admin/properties/${editing._id}/images/reorder`, { method: 'PATCH', json: { order: ids } });
+          showImgs(); load(); toast('Photo order saved');
         } catch (err) { $('#merr').textContent = err.message; }
         return;
       }
