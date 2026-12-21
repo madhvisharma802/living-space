@@ -2,6 +2,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Property = require('../models/Property');
 const requireAdmin = require('../middleware/auth');
+const upload = require('../middleware/upload');
+const { cloudinary, uploadBuffer } = require('../config/cloudinary');
 
 const router = express.Router();
 
@@ -16,11 +18,20 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
+router.param('imageId', (req, res, next, id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({ error: 'Invalid image id' });
+  }
+  next();
+});
+
 // Only these fields can be set from the outside
 const FIELDS = [
   'title', 'description', 'price', 'location', 'propertyType',
   'bedrooms', 'bathrooms', 'area', 'amenities', 'featured', 'availability'
 ];
+
+const MAX_IMAGES = 15;
 
 function pickFields(body) {
   const data = {};
@@ -38,6 +49,14 @@ function handleError(err, res) {
     return res.status(400).json({ error: err.message });
   }
   throw err;
+}
+
+// Turns upload problems (wrong type, too big) into clear 400 errors
+function uploadImages(req, res, next) {
+  upload.array('images', 10)(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    next();
+  });
 }
 
 // GET /api/admin/properties  (all properties, published or not)
@@ -92,10 +111,59 @@ router.patch('/:id/publish', async (req, res) => {
   res.json(property);
 });
 
+// POST /api/admin/properties/:id/images   (form field name: images)
+router.post('/:id/images', uploadImages, async (req, res) => {
+  if (!req.files || req.files.length === 0) {
+    return res.status(400).json({ error: 'Choose at least one image (field name: images)' });
+  }
+
+  const property = await Property.findById(req.params.id);
+  if (!property) return res.status(404).json({ error: 'Property not found' });
+
+  if (property.images.length + req.files.length > MAX_IMAGES) {
+    return res.status(400).json({ error: `A property can have at most ${MAX_IMAGES} images` });
+  }
+
+  const results = await Promise.all(req.files.map((file) => uploadBuffer(file.buffer)));
+  results.forEach((r) => property.images.push({ url: r.secure_url, publicId: r.public_id }));
+  await property.save();
+
+  res.json(property);
+});
+
+// DELETE /api/admin/properties/:id/images/:imageId
+router.delete('/:id/images/:imageId', async (req, res) => {
+  const property = await Property.findById(req.params.id);
+  if (!property) return res.status(404).json({ error: 'Property not found' });
+
+  const image = property.images.id(req.params.imageId);
+  if (!image) return res.status(404).json({ error: 'Image not found' });
+
+  try {
+    await cloudinary.uploader.destroy(image.publicId);
+  } catch (err) {
+    console.error('Cloudinary delete failed:', err.message);
+  }
+
+  image.deleteOne();
+  await property.save();
+  res.json(property);
+});
+
 // DELETE /api/admin/properties/:id
 router.delete('/:id', async (req, res) => {
   const property = await Property.findByIdAndDelete(req.params.id);
   if (!property) return res.status(404).json({ error: 'Property not found' });
+
+  // Remove the property's pictures from Cloudinary as well
+  for (const image of property.images) {
+    try {
+      await cloudinary.uploader.destroy(image.publicId);
+    } catch (err) {
+      console.error('Cloudinary delete failed:', err.message);
+    }
+  }
+
   res.json({ message: 'Property deleted' });
 });
 
