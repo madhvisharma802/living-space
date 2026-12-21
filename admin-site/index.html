@@ -1,56 +1,149 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Living Space Admin Login</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #f4f1ec; display: flex; justify-content: center; padding-top: 80px; }
-    .box { background: #fff; padding: 32px; width: 320px; border: 1px solid #ddd; }
-    input, button { width: 100%; padding: 10px; margin-top: 10px; box-sizing: border-box; }
-    button { background: #2b2b2b; color: #fff; border: 0; cursor: pointer; }
-    #message { margin-top: 14px; font-size: 14px; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <h2>Living Space Admin</h2>
-    <input id="email" type="email" placeholder="Email">
-    <input id="password" type="password" placeholder="Password">
-    <button id="loginBtn">Log in</button>
-    <p id="message"></p>
-  </div>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Living Space Admin</title>
+<style>
+:root{--ink:#262624;--bg:#f1efeb;--line:#dcd6ca;--moss:#6b705c;--red:#a4402f}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+input,select,textarea,button{font:inherit;padding:10px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:4px;width:100%}
+button{width:auto;cursor:pointer}
+button.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.d{color:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--moss)}
+.hide{display:none!important}
+#login{max-width:340px;margin:12vh auto;background:#fff;padding:32px;border:1px solid var(--line);display:grid;gap:12px}
+#app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+aside{background:var(--ink);color:#fff;padding:24px 16px;display:flex;flex-direction:column;gap:6px}
+aside h2{font-size:19px;margin-bottom:18px}
+aside button{background:none;border:0;color:#cfc9bc;text-align:left;width:100%}
+aside button.on{background:#3a3a37;color:#fff}
+main{padding:28px 32px;overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0 26px}
+.stat{background:#fff;border:1px solid var(--line);padding:16px}
+.stat b{font-size:28px;display:block}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line)}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:#f7f5f1;font-weight:600}
+.th{width:54px;height:40px;background:#ddd center/cover;border-radius:3px}
+.tag{padding:2px 10px;border-radius:99px;font-size:13px;background:#e8e4da}
+.tag.on{background:#dfe5d3;color:#3d4a24}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.top{display:flex;justify-content:space-between;align-items:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding:30px 12px;overflow:auto;z-index:20}
+#modal form{background:#fff;padding:26px;width:100%;max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:12px;border-radius:6px}
+#modal .full{grid-column:1/-1}
+label{font-size:13px;color:#5b564c;display:block;margin-bottom:3px}
+.imgs{display:flex;gap:8px;flex-wrap:wrap}
+.imgs div{position:relative;width:84px;height:64px;background:center/cover;border-radius:4px}
+.imgs button{position:absolute;top:2px;right:2px;padding:0 6px;background:#fff}
+#toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:4px;z-index:30}
+.err{color:var(--red);min-height:20px}
+@media(max-width:760px){#app{grid-template-columns:1fr}aside{flex-direction:row;flex-wrap:wrap}main{padding:18px 12px}}
+</style></head><body>
+<form id="login"><h2>Living Space Admin</h2><input id="em" type="email" placeholder="Email" required autocomplete="username"><input id="pw" type="password" placeholder="Password" required autocomplete="current-password"><button class="p" style="width:100%">Log in</button><div class="err" id="lerr"></div></form>
 
-  <script>
-    const message = document.getElementById('message');
+<div id="app" class="hide">
+<aside><h2>Living Space</h2><button data-t="props" class="on">Properties</button><button data-t="enq">Enquiries</button><a href="/" target="_blank" style="color:#cfc9bc;padding:10px 12px;text-decoration:none">View public site</a><button id="out" style="margin-top:auto">Log out</button></aside>
+<main>
+<div class="stats" id="stats"></div>
+<section id="tprops"><div class="top"><h2>Properties</h2><button class="p" id="add">Add property</button></div><br><div style="overflow-x:auto"><table><thead><tr><th></th><th>Property</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pbody"></tbody></table></div></section>
+<section id="tenq" class="hide"><h2>Enquiries</h2><br><div style="overflow-x:auto"><table><thead><tr><th>From</th><th>Property</th><th>Message</th><th>Status</th><th></th></tr></thead><tbody id="ebody"></tbody></table></div></section>
+</main></div>
 
-    document.getElementById('loginBtn').addEventListener('click', async () => {
-      message.textContent = 'Logging in...';
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: document.getElementById('email').value,
-            password: document.getElementById('password').value
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          message.textContent = data.error || 'Login failed';
-          return;
-        }
-        localStorage.setItem('adminToken', data.token);
+<div id="modal" class="hide"><form id="pf">
+<h2 class="full" id="mt">Add property</h2>
+<div class="full"><label>Title</label><input name="title" required maxlength="150"></div>
+<div><label>Price (INR)</label><input name="price" type="number" min="0" required></div>
+<div><label>Location</label><input name="location" required maxlength="150"></div>
+<div><label>Type</label><select name="propertyType"><option>apartment</option><option>villa</option><option>independent house</option><option>plot</option><option>commercial</option></select></div>
+<div><label>Availability</label><select name="availability"><option>available</option><option>under offer</option><option>sold</option><option>rented</option></select></div>
+<div><label>Bedrooms</label><input name="bedrooms" type="number" min="0" value="0"></div>
+<div><label>Bathrooms</label><input name="bathrooms" type="number" min="0" value="0"></div>
+<div><label>Area (sq ft)</label><input name="area" type="number" min="0" value="0"></div>
+<div><label>Amenities (comma separated)</label><input name="amenities"></div>
+<div class="full"><label>Description</label><textarea name="description" rows="4" maxlength="5000"></textarea></div>
+<div class="full"><label><input type="checkbox" name="featured" style="width:auto"> Show as featured on the homepage</label></div>
+<div class="full"><label>Images (JPG, PNG or WebP, up to 5 MB each)</label><input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple><div class="imgs" id="imgs" style="margin-top:8px"></div></div>
+<div class="err full" id="merr"></div>
+<div class="full acts"><button class="p" id="save">Save property</button><button type="button" id="cancel">Cancel</button></div>
+</form></div>
+<div id="toast" class="hide" role="status"></div>
 
-        const check = await fetch('/api/auth/me', {
-          headers: { Authorization: 'Bearer ' + data.token }
-        });
-        const me = await check.json();
-        message.textContent = 'Logged in as ' + me.email;
-      } catch (err) {
-        message.textContent = 'Could not reach the server';
-      }
-    });
-  </script>
-</body>
-</html>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
+let props=[],enq=[],editing=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('hide');setTimeout(()=>e.classList.add('hide'),2800)}
+async function api(path,o={}){
+  const h={Authorization:'Bearer '+localStorage.getItem('adminToken')};
+  if(o.json){h['Content-Type']='application/json';o.body=JSON.stringify(o.json);delete o.json}
+  const r=await fetch(path,{...o,headers:h});
+  if(r.status===401){logout();throw new Error('Please log in again')}
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Something went wrong');
+  return d;
+}
+function logout(){localStorage.removeItem('adminToken');$('#app').classList.add('hide');$('#login').classList.remove('hide')}
+$('#out').onclick=logout;
+$('#login').onsubmit=async e=>{
+  e.preventDefault();$('#lerr').textContent='';
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);
+    localStorage.setItem('adminToken',d.token);$('#pw').value='';start();
+  }catch(err){$('#lerr').textContent=err.message}
+};
+async function start(){
+  try{await api('/api/auth/me')}catch{return}
+  $('#login').classList.add('hide');$('#app').classList.remove('hide');await load();
+}
+async function load(){
+  try{[props,enq]=await Promise.all([api('/api/admin/properties'),api('/api/enquiries')]);render()}catch(e){toast(e.message)}
+}
+function render(){
+  const pub=props.filter(p=>p.published).length;
+  $('#stats').innerHTML=[['Total properties',props.length],['Published',pub],['Unpublished',props.length-pub],['Total enquiries',enq.length],['New enquiries',enq.filter(e=>e.status==='new').length]].map(([l,n])=>`<div class="stat"><b>${n}</b>${l}</div>`).join('');
+  $('#pbody').innerHTML=props.length?props.map(p=>`<tr><td><div class="th" style="background-image:url('${esc(p.images?.[0]?.url||'')}')"></div></td><td><b>${esc(p.title)}</b>${p.featured?' <span class="tag">featured</span>':''}<br>${esc(p.location)}</td><td>${inr(p.price)}</td><td><span class="tag ${p.published?'on':''}">${p.published?'Published':'Unpublished'}</span></td><td class="acts"><button data-a="edit" data-id="${p._id}">Edit</button><button data-a="pub" data-id="${p._id}">${p.published?'Unpublish':'Publish'}</button><button class="d" data-a="del" data-id="${p._id}">Delete</button></td></tr>`).join(''):'<tr><td colspan="5">No properties yet. Select Add property to create your first listing.</td></tr>';
+  $('#ebody').innerHTML=enq.length?enq.map(e=>`<tr><td><b>${esc(e.name)}</b><br>${esc(e.email)}<br>${esc(e.phone)}</td><td>${esc(e.property?.title||'General enquiry')}</td><td style="max-width:320px;white-space:pre-line">${esc(e.message)}</td><td><select data-s="${e._id}">${['new','contacted','closed'].map(s=>`<option ${e.status===s?'selected':''}>${s}</option>`).join('')}</select></td><td><button class="d" data-ed="${e._id}">Delete</button></td></tr>`).join(''):'<tr><td colspan="5">No enquiries yet.</td></tr>';
+}
+document.querySelectorAll('aside [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('aside [data-t]').forEach(x=>x.classList.toggle('on',x===b));$('#tprops').classList.toggle('hide',b.dataset.t!=='props');$('#tenq').classList.toggle('hide',b.dataset.t!=='enq')});
+$('#pbody').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const p=props.find(x=>x._id===b.dataset.id);
+  try{
+    if(b.dataset.a==='edit')openForm(p);
+    if(b.dataset.a==='pub'){await api(`/api/admin/properties/${p._id}/publish`,{method:'PATCH',json:{published:!p.published}});toast(p.published?'Unpublished':'Published');load()}
+    if(b.dataset.a==='del'&&confirm(`Delete "${p.title}"? This also removes its images and cannot be undone.`)){await api('/api/admin/properties/'+p._id,{method:'DELETE'});toast('Deleted');load()}
+  }catch(err){toast(err.message)}
+};
+$('#ebody').onchange=async e=>{if(!e.target.dataset.s)return;try{await api('/api/enquiries/'+e.target.dataset.s,{method:'PATCH',json:{status:e.target.value}});toast('Status updated');load()}catch(err){toast(err.message)}};
+$('#ebody').onclick=async e=>{const id=e.target.dataset.ed;if(id&&confirm('Delete this enquiry?')){try{await api('/api/enquiries/'+id,{method:'DELETE'});toast('Deleted');load()}catch(err){toast(err.message)}}};
+function showImgs(){
+  $('#imgs').innerHTML=(editing?.images||[]).map(i=>`<div style="background-image:url('${esc(i.url)}')"><button type="button" data-img="${i._id}" title="Remove image">x</button></div>`).join('')||'<span style="color:#888">No images yet</span>';
+}
+function openForm(p){
+  editing=p||null;const f=$('#pf');f.reset();$('#merr').textContent='';$('#mt').textContent=p?'Edit property':'Add property';
+  if(p){['title','price','location','propertyType','availability','bedrooms','bathrooms','area','description'].forEach(k=>f[k].value=p[k]??'');f.amenities.value=(p.amenities||[]).join(', ');f.featured.checked=!!p.featured}
+  showImgs();$('#modal').classList.remove('hide');
+}
+$('#add').onclick=()=>openForm();
+$('#cancel').onclick=()=>$('#modal').classList.add('hide');
+$('#imgs').onclick=async e=>{
+  const id=e.target.dataset.img;if(!id||!confirm('Remove this image?'))return;
+  try{editing=await api(`/api/admin/properties/${editing._id}/images/${id}`,{method:'DELETE'});showImgs();load()}catch(err){$('#merr').textContent=err.message}
+};
+$('#pf').onsubmit=async e=>{
+  e.preventDefault();const f=e.target,b=$('#save');b.disabled=true;$('#merr').textContent='';
+  const data={title:f.title.value,price:Number(f.price.value),location:f.location.value,propertyType:f.propertyType.value,availability:f.availability.value,bedrooms:Number(f.bedrooms.value),bathrooms:Number(f.bathrooms.value),area:Number(f.area.value),amenities:f.amenities.value,description:f.description.value,featured:f.featured.checked};
+  try{
+    const saved=editing?await api('/api/admin/properties/'+editing._id,{method:'PUT',json:data}):await api('/api/admin/properties',{method:'POST',json:data});
+    if($('#files').files.length){
+      const fd=new FormData();[...$('#files').files].forEach(x=>fd.append('images',x));
+      await api(`/api/admin/properties/${saved._id}/images`,{method:'POST',body:fd});
+    }
+    $('#files').value='';$('#modal').classList.add('hide');toast(editing?'Changes saved':'Property added. Select Publish to show it on the website.');load();
+  }catch(err){$('#merr').textContent=err.message}
+  b.disabled=false;
+};
+if(localStorage.getItem('adminToken'))start();
+</script></body></html>
