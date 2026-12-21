@@ -1,35 +1,140 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sell or rent out your property | Living Space</title><link rel="stylesheet" href="/css/style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="List your apartment, villa, or commercial property for sale or rent with Living Space.">
+  <title>Sell or Rent Out Your Property | Living Space</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
 <body>
-<nav id="nav"></nav>
-<div class="sellw">
-<div><h1 style="font-size:clamp(36px,5vw,64px);line-height:1.02">List your property with Living Space</h1>
-<p style="margin-top:18px;color:#4f4a41;font-size:18px;max-width:480px">Tell us about your home and our team will contact you to discuss pricing, photography and listing it for sale or rent.</p>
-<ul><li>Your property is shown to buyers and tenants browsing our site</li><li>We review every listing for accuracy before it goes live</li><li>Enquiries come straight to our team, and we follow up with you</li></ul></div>
-<form class="enq" id="sf">
-<select name="goal"><option value="sale">I want to sell</option><option value="rent">I want to rent it out</option></select>
-<input name="name" placeholder="Your name" required maxlength="100"><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone number" required maxlength="30">
-<select name="type"><option>apartment</option><option>villa</option><option>independent house</option><option>plot</option><option>commercial</option></select>
-<input name="location" placeholder="Location of the property" required maxlength="150">
-<div class="two"><input name="price" placeholder="Expected price or rent (INR)" maxlength="40"><input name="beds" type="number" min="0" placeholder="Bedrooms"></div>
-<textarea name="details" rows="4" placeholder="Anything else we should know?" maxlength="1200"></textarea>
-<button class="btn">Submit property details</button><div class="msg" role="status"></div></form>
-</div>
-<footer id="foot"></footer>
-<script src="/js/common.js"></script>
-<script>
-$('#sf').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const form=e.target,m=form.querySelector('.msg'),b=form.querySelector('button');
-  const f=Object.fromEntries(new FormData(form));
-  const message=`${f.goal==='sale'?'Wants to sell':'Wants to rent out'} a ${f.type} in ${f.location}.\nExpected price: ${f.price||'not given'}\nBedrooms: ${f.beds||'not given'}\nDetails: ${f.details||'none'}`;
-  b.disabled=true;m.textContent='Sending...';
-  try{
-    const r=await fetch('/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,email:f.email,phone:f.phone,message,kind:'sell'})});
-    const d=await r.json();if(!r.ok)throw new Error(d.error);
-    m.textContent='Thank you. We have your details and will contact you soon.';form.reset();
-  }catch(err){m.textContent=err.message||'Could not send. Please try again.'}
-  b.disabled=false;
-});
-</script></body></html>
+  <nav id="nav"></nav>
+
+  <main class="sellw">
+    <div>
+      <div class="section-eyebrow">For Property Owners</div>
+      <h1>List your home with Living Space</h1>
+      <p style="margin-top:18px;color:var(--ink-soft);font-size:17px;max-width:500px">
+        Share the key details of your apartment, villa, or house. Our team will reach out to coordinate professional photography, pricing, and publishing.
+      </p>
+      <div class="sell-steps">
+        <div class="sell-step">
+          <b>01</b>
+          <div><strong>Share your property details</strong><p>Tell us the location, size, expected price or rent, and availability.</p></div>
+        </div>
+        <div class="sell-step">
+          <b>02</b>
+          <div><strong>Photography &amp; verification</strong><p>We review every listing and prepare room-by-room photos so buyers can explore confidently.</p></div>
+        </div>
+        <div class="sell-step">
+          <b>03</b>
+          <div><strong>Direct buyer &amp; tenant enquiries</strong><p>Qualified viewing requests come straight to our desk and we coordinate with you personally.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <form class="enq" id="sf">
+      <div class="field-row">
+        <div class="field">
+          <label for="sGoal">I want to</label>
+          <select id="sGoal" name="goal">
+            <option value="sale">Sell my property</option>
+            <option value="rent">Rent it out</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sType">Property type</label>
+          <select id="sType" name="type">
+            <option value="apartment">Apartment</option>
+            <option value="villa">Villa</option>
+            <option value="independent house">Independent house</option>
+            <option value="plot">Plot</option>
+            <option value="commercial">Commercial</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="sName">Your name</label>
+          <input id="sName" name="name" placeholder="Full name" required maxlength="100">
+        </div>
+        <div class="field">
+          <label for="sPhone">Phone number</label>
+          <input id="sPhone" name="phone" placeholder="+91 98XXX XXXXX" required maxlength="30">
+        </div>
+      </div>
+      <div class="field">
+        <label for="sEmail">Email address</label>
+        <input id="sEmail" name="email" type="email" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="sLoc">Property location</label>
+        <input id="sLoc" name="location" placeholder="Area, city (e.g. Bandra West, Mumbai)" required maxlength="150">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="sPrice">Expected price or rent (INR)</label>
+          <input id="sPrice" name="price" placeholder="e.g. 2,50,00,000 or 95,000/mo" maxlength="40">
+        </div>
+        <div class="field">
+          <label for="sArea">Approx. area (sq ft)</label>
+          <input id="sArea" name="area" type="number" min="0" placeholder="e.g. 1650">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="sBeds">Bedrooms</label>
+          <input id="sBeds" name="beds" type="number" min="0" placeholder="e.g. 3">
+        </div>
+        <div class="field">
+          <label for="sFurn">Furnishing</label>
+          <select id="sFurn" name="furnishing">
+            <option value="unfurnished">Unfurnished</option>
+            <option value="semi-furnished">Semi-furnished</option>
+            <option value="furnished">Furnished</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="sDet">Additional details</label>
+        <textarea id="sDet" name="details" rows="4" placeholder="Floor level, view, parking, renovation notes, or preferred call time..." maxlength="1200"></textarea>
+      </div>
+      <button class="btn" type="submit">Submit property details</button>
+      <div class="msg" role="status"></div>
+    </form>
+  </main>
+
+  <footer id="foot"></footer>
+  <script src="/js/common.js"></script>
+  <script>
+    $('#sf').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const m = form.querySelector('.msg');
+      const b = form.querySelector('button[type="submit"]');
+      const f = Object.fromEntries(new FormData(form));
+      const message = `${f.goal === 'sale' ? 'Wants to sell' : 'Wants to rent out'} a ${f.furnishing} ${f.type} in ${f.location}.\nExpected price: ${f.price || 'not given'}\nArea: ${f.area ? f.area + ' sq ft' : 'not given'}\nBedrooms: ${f.beds || 'not given'}\nDetails: ${f.details || 'none'}`;
+      b.disabled = true;
+      m.classList.remove('err');
+      m.textContent = 'Sending property details...';
+      try {
+        const r = await fetch('/api/enquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: f.name, email: f.email, phone: f.phone, message, kind: 'sell' })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Could not send');
+        m.textContent = 'Thank you. We have received your property details and will contact you soon.';
+        toast('Property submission received');
+        form.reset();
+      } catch (err) {
+        m.classList.add('err');
+        m.textContent = err.message || 'Could not send. Please try again.';
+      }
+      b.disabled = false;
+    });
+  </script>
+</body>
+</html>

@@ -1,47 +1,261 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Properties | Living Space</title><link rel="stylesheet" href="/css/style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Filter and browse apartments, villas, and homes to buy or rent on Living Space.">
+  <title>Properties | Living Space</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
 <body>
-<nav id="nav"></nav>
-<div class="head"><h1 id="h">All properties</h1><p class="meta" id="count"></p></div>
-<div class="lw">
-<aside class="side">
-<label>Looking to</label><select id="purpose"><option value="">Buy or rent</option><option value="sale">Buy</option><option value="rent">Rent</option></select>
-<label>Location</label><input id="location" placeholder="City or area">
-<label>Property type</label><select id="type"><option value="">Any</option><option>apartment</option><option>villa</option><option>independent house</option><option>plot</option><option>commercial</option></select>
-<div class="two"><div><label>Bedrooms</label><select id="bedrooms"><option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select></div>
-<div><label>Bathrooms</label><select id="bathrooms"><option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option></select></div></div>
-<label>Furnishing</label><select id="furnishing"><option value="">Any</option><option value="unfurnished">Unfurnished</option><option value="semi-furnished">Semi-furnished</option><option value="furnished">Furnished</option></select>
-<div class="two"><div><label>Min price</label><input id="minPrice" type="number" min="0" placeholder="INR"></div><div><label>Max price</label><input id="maxPrice" type="number" min="0" placeholder="INR"></div></div>
-<label>Sort by</label><select id="sort"><option value="newest">Newest first</option><option value="price-asc">Price, low to high</option><option value="price-desc">Price, high to low</option></select>
-</aside>
-<div><div class="grid" id="list"></div><div class="pager" id="pager"></div></div>
-</div>
-<footer id="foot"></footer>
-<script src="/js/common.js"></script>
-<script>
-const F=['purpose','location','type','bedrooms','bathrooms','furnishing','minPrice','maxPrice','sort'];
-const q=new URLSearchParams(location.search);
-F.forEach(k=>{if(q.get(k))$('#'+k).value=q.get(k)});
-const LIMIT=9;let page=1,timer;
-async function load(){
-  const p=new URLSearchParams();
-  F.forEach(k=>{const v=$('#'+k).value.trim();if(v)p.set(k,v)});
-  history.replaceState(null,'','?'+p);
-  p.set('page',page);p.set('limit',LIMIT);
-  const pu=$('#purpose').value;
-  $('#h').textContent=pu==='sale'?'Properties for sale':pu==='rent'?'Properties for rent':'All properties';
-  try{
-    const r=await fetch('/api/properties?'+p);
-    const total=Number(r.headers.get('X-Total-Count'))||0;
-    const d=await r.json();
-    $('#count').textContent=total+(total===1?' property found':' properties found');
-    $('#list').innerHTML=d.length?d.map(card).join(''):'<p class="empty">No properties match these filters. Try widening your search.</p>';
-    const pages=Math.ceil(total/LIMIT);
-    $('#pager').innerHTML=pages>1?Array.from({length:pages},(_,i)=>`<button data-n="${i+1}" class="${i+1===page?'on':''}">${i+1}</button>`).join(''):'';
-  }catch{$('#list').innerHTML='<p class="empty">Could not load properties. Please refresh.</p>'}
-}
-$('#pager').onclick=e=>{const n=e.target.dataset.n;if(n){page=Number(n);load();scrollTo({top:0,behavior:'smooth'})}};
-F.forEach(k=>{const el=$('#'+k);el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{page=1;clearTimeout(timer);timer=setTimeout(load,300)})});
-load();
-</script></body></html>
+  <nav id="nav"></nav>
+
+  <header class="page-head">
+    <div class="wrap">
+      <div class="page-head-row">
+        <div>
+          <h1 id="h">All properties</h1>
+          <p class="meta-line" id="count">Loading listings...</p>
+        </div>
+        <button type="button" class="btn outline sm filter-mobile-btn" id="filterToggle">Filters</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </header>
+
+  <main class="lw">
+    <aside class="side" id="sidePanel" aria-label="Filter properties">
+      <div class="side-head">
+        <b>Filter Homes</b>
+        <button type="button" id="resetBtn">Reset all</button>
+      </div>
+      <div>
+        <label for="purpose">Looking to</label>
+        <select id="purpose">
+          <option value="">Buy or rent</option>
+          <option value="sale">Buy</option>
+          <option value="rent">Rent</option>
+        </select>
+      </div>
+      <div>
+        <label for="location">Location or keyword</label>
+        <input id="location" placeholder="City, area, or building">
+      </div>
+      <div>
+        <label for="type">Property type</label>
+        <select id="type">
+          <option value="">Any type</option>
+          <option value="apartment">Apartment</option>
+          <option value="villa">Villa</option>
+          <option value="independent house">Independent house</option>
+          <option value="plot">Plot</option>
+          <option value="commercial">Commercial</option>
+        </select>
+      </div>
+      <div class="two">
+        <div>
+          <label for="bedrooms">Bedrooms</label>
+          <select id="bedrooms">
+            <option value="">Any</option>
+            <option value="1">1+</option>
+            <option value="2">2+</option>
+            <option value="3">3+</option>
+            <option value="4">4+</option>
+          </select>
+        </div>
+        <div>
+          <label for="bathrooms">Bathrooms</label>
+          <select id="bathrooms">
+            <option value="">Any</option>
+            <option value="1">1+</option>
+            <option value="2">2+</option>
+            <option value="3">3+</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="furnishing">Furnishing</label>
+        <select id="furnishing">
+          <option value="">Any</option>
+          <option value="unfurnished">Unfurnished</option>
+          <option value="semi-furnished">Semi-furnished</option>
+          <option value="furnished">Furnished</option>
+        </select>
+      </div>
+      <div class="two">
+        <div>
+          <label for="minPrice">Min price (INR)</label>
+          <input id="minPrice" type="number" min="0" placeholder="0">
+        </div>
+        <div>
+          <label for="maxPrice">Max price (INR)</label>
+          <input id="maxPrice" type="number" min="0" placeholder="Any">
+        </div>
+      </div>
+      <div>
+        <label for="sort">Sort by</label>
+        <select id="sort">
+          <option value="newest">Newest first</option>
+          <option value="price-asc">Price: low to high</option>
+          <option value="price-desc">Price: high to low</option>
+          <option value="area-desc">Largest area first</option>
+        </select>
+      </div>
+    </aside>
+
+    <div>
+      <div class="grid" id="list">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+      <div class="pager" id="pager"></div>
+    </div>
+  </main>
+
+  <footer id="foot"></footer>
+  <script src="/js/common.js"></script>
+  <script>
+    const F = ['purpose', 'location', 'type', 'bedrooms', 'bathrooms', 'furnishing', 'minPrice', 'maxPrice', 'sort'];
+    const LABELS = {
+      purpose: (v) => (v === 'sale' ? 'For sale' : 'For rent'),
+      location: (v) => `In: ${v}`,
+      type: (v) => cap(v),
+      bedrooms: (v) => `${v}+ beds`,
+      bathrooms: (v) => `${v}+ baths`,
+      furnishing: (v) => cap(v),
+      minPrice: (v) => `Min ${inr(v)}`,
+      maxPrice: (v) => `Max ${inr(v)}`
+    };
+
+    const q = new URLSearchParams(location.search);
+    let savedOnly = q.get('saved') === '1';
+    F.forEach((k) => {
+      if (q.get(k)) $('#' + k).value = q.get(k);
+    });
+
+    const LIMIT = 9;
+    let page = 1;
+    let timer;
+
+    $('#filterToggle').onclick = () => {
+      $('#sidePanel').classList.toggle('open');
+    };
+
+    function renderChips() {
+      const chips = [];
+      if (savedOnly) {
+        chips.push(`<span class="chip">Saved shortlist <button type="button" data-clear="saved" aria-label="Show all homes">&times;</button></span>`);
+      }
+      F.forEach((k) => {
+        if (k === 'sort') return;
+        const v = $('#' + k).value.trim();
+        if (v && LABELS[k]) {
+          chips.push(`<span class="chip">${esc(LABELS[k](v))} <button type="button" data-clear="${k}" aria-label="Remove filter">&times;</button></span>`);
+        }
+      });
+      if (chips.length > 1) {
+        chips.push(`<button type="button" class="chip reset" id="clearAllChips">Clear all</button>`);
+      }
+      $('#chips').innerHTML = chips.join('');
+    }
+
+    async function load() {
+      const p = new URLSearchParams();
+      if (savedOnly) {
+        const ids = getSaved();
+        p.set('saved', '1');
+        history.replaceState(null, '', '?' + p);
+        $('#h').textContent = 'Saved homes';
+        renderChips();
+        if (!ids.length) {
+          $('#count').textContent = 'No homes saved yet';
+          $('#list').innerHTML = '<p class="empty">Tap the heart icon on any apartment or villa to save it to your shortlist. <br><br><a class="btn sm" href="/listings.html">Browse all listings</a></p>';
+          $('#pager').innerHTML = '';
+          return;
+        }
+        p.delete('saved');
+        p.set('ids', ids.join(','));
+      } else {
+        F.forEach((k) => {
+          const v = $('#' + k).value.trim();
+          if (v) p.set(k, v);
+        });
+        history.replaceState(null, '', p.toString() ? '?' + p : '/listings.html');
+        const pu = $('#purpose').value;
+        $('#h').textContent = pu === 'sale' ? 'Homes for sale' : pu === 'rent' ? 'Homes for rent' : 'All properties';
+        renderChips();
+      }
+
+      p.set('page', page);
+      p.set('limit', LIMIT);
+
+      try {
+        const r = await fetch('/api/properties?' + p);
+        const total = Number(r.headers.get('X-Total-Count')) || 0;
+        const d = await r.json();
+        $('#count').textContent = total + (total === 1 ? ' residence found' : ' residences found');
+        $('#list').innerHTML = Array.isArray(d) && d.length
+          ? d.map(card).join('')
+          : '<p class="empty">No properties match these filters. Try clearing a filter or widening your price range.</p>';
+        const pages = Math.ceil(total / LIMIT);
+        $('#pager').innerHTML =
+          pages > 1
+            ? Array.from({ length: pages }, (_, i) => `<button type="button" data-n="${i + 1}" class="${i + 1 === page ? 'on' : ''}">${i + 1}</button>`).join('')
+            : '';
+      } catch {
+        $('#list').innerHTML = '<p class="empty">Could not load properties. Please refresh.</p>';
+      }
+    }
+
+    $('#chips').onclick = (e) => {
+      if (e.target.id === 'clearAllChips') {
+        savedOnly = false;
+        F.forEach((k) => { $('#' + k).value = k === 'sort' ? 'newest' : ''; });
+        page = 1;
+        load();
+        return;
+      }
+      const key = e.target.dataset.clear;
+      if (!key) return;
+      if (key === 'saved') savedOnly = false;
+      else $('#' + key).value = '';
+      page = 1;
+      load();
+    };
+
+    $('#resetBtn').onclick = () => {
+      savedOnly = false;
+      F.forEach((k) => { $('#' + k).value = k === 'sort' ? 'newest' : ''; });
+      page = 1;
+      load();
+    };
+
+    $('#pager').onclick = (e) => {
+      const n = e.target.dataset.n;
+      if (n) {
+        page = Number(n);
+        load();
+        scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    F.forEach((k) => {
+      const el = $('#' + k);
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+        savedOnly = false;
+        page = 1;
+        clearTimeout(timer);
+        timer = setTimeout(load, 260);
+      });
+    });
+
+    document.addEventListener('livingspace:saved-change', () => {
+      if (savedOnly) load();
+    });
+
+    load();
+  </script>
+</body>
+</html>

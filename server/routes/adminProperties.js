@@ -27,11 +27,18 @@ router.param('imageId', (req, res, next, id) => {
 
 // Only these fields can be set from the outside
 const FIELDS = [
-  'title', 'description', 'price', 'location', 'propertyType',
-  'bedrooms', 'bathrooms', 'area', 'amenities', 'featured', 'availability'
+  'title', 'description', 'price', 'purpose', 'location', 'propertyType', 'furnishing',
+  'bedrooms', 'bathrooms', 'area', 'floor', 'parking', 'facing', 'propertyAge',
+  'maintenance', 'deposit', 'reraId', 'floorPlanUrl', 'videoUrl',
+  'highlights', 'nearby', 'amenities', 'featured', 'availability'
 ];
 
-const MAX_IMAGES = 15;
+const MAX_IMAGES = 25;
+const IMAGE_CATEGORIES = ['exterior', 'living', 'dining', 'kitchen', 'bedroom', 'bathroom', 'balcony', 'amenity', 'floorplan', 'other'];
+
+function shouldDeleteFromCloudinary(publicId) {
+  return Boolean(publicId && publicId !== 'demo-seed' && !publicId.startsWith('local:'));
+}
 
 function pickFields(body) {
   const data = {};
@@ -40,6 +47,23 @@ function pickFields(body) {
   }
   if (typeof data.amenities === 'string') {
     data.amenities = data.amenities.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  if (typeof data.highlights === 'string') {
+    data.highlights = data.highlights
+      .split(/\n|,/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  if (typeof data.nearby === 'string') {
+    data.nearby = data.nearby
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const [label, ...rest] = line.split('|');
+        return { label: label.trim(), distance: rest.join('|').trim() };
+      })
+      .filter((item) => item.label);
   }
   return data;
 }
@@ -53,7 +77,7 @@ function handleError(err, res) {
 
 // Turns upload problems (wrong type, too big) into clear 400 errors
 function uploadImages(req, res, next) {
-  upload.array('images', 10)(req, res, (err) => {
+  upload.array('images', 15)(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message });
     next();
   });
@@ -111,7 +135,7 @@ router.patch('/:id/publish', async (req, res) => {
   res.json(property);
 });
 
-// POST /api/admin/properties/:id/images   (form field name: images)
+// POST /api/admin/properties/:id/images   (form field name: images, optional captions/categories JSON)
 router.post('/:id/images', uploadImages, async (req, res) => {
   if (!req.files || req.files.length === 0) {
     return res.status(400).json({ error: 'Choose at least one image (field name: images)' });
@@ -124,10 +148,77 @@ router.post('/:id/images', uploadImages, async (req, res) => {
     return res.status(400).json({ error: `A property can have at most ${MAX_IMAGES} images` });
   }
 
+  let meta = [];
+  if (req.body.meta) {
+    try {
+      const parsed = JSON.parse(req.body.meta);
+      if (Array.isArray(parsed)) meta = parsed;
+    } catch {
+      meta = [];
+    }
+  }
+
   const results = await Promise.all(req.files.map((file) => uploadBuffer(file.buffer)));
-  results.forEach((r) => property.images.push({ url: r.secure_url, publicId: r.public_id }));
+  results.forEach((r, idx) => {
+    const m = meta[idx] || {};
+    const category = IMAGE_CATEGORIES.includes(m.category) ? m.category : 'other';
+    property.images.push({
+      url: r.secure_url,
+      publicId: r.public_id,
+      caption: String(m.caption || '').trim().slice(0, 120),
+      category
+    });
+  });
   await property.save();
 
+  res.json(property);
+});
+
+// PATCH /api/admin/properties/:id/images/reorder   body: { order: [imageId, ...] }
+router.patch('/:id/images/reorder', async (req, res) => {
+  const { order } = req.body;
+  if (!Array.isArray(order) || !order.length) {
+    return res.status(400).json({ error: 'Order array is required' });
+  }
+  const property = await Property.findById(req.params.id);
+  if (!property) return res.status(404).json({ error: 'Property not found' });
+
+  const byId = new Map(property.images.map((img) => [String(img._id), img]));
+  const reordered = [];
+  const used = new Set();
+
+  for (const rawId of order) {
+    const id = String(rawId);
+    if (byId.has(id) && !used.has(id)) {
+      reordered.push(byId.get(id));
+      used.add(id);
+    }
+  }
+  for (const img of property.images) {
+    if (!used.has(String(img._id))) reordered.push(img);
+  }
+
+  property.images = reordered;
+  await property.save();
+  res.json(property);
+});
+
+// PATCH /api/admin/properties/:id/images/:imageId   body: { caption, category }
+router.patch('/:id/images/:imageId', async (req, res) => {
+  const property = await Property.findById(req.params.id);
+  if (!property) return res.status(404).json({ error: 'Property not found' });
+
+  const image = property.images.id(req.params.imageId);
+  if (!image) return res.status(404).json({ error: 'Image not found' });
+
+  if (req.body.caption !== undefined) {
+    image.caption = String(req.body.caption).trim().slice(0, 120);
+  }
+  if (req.body.category !== undefined && IMAGE_CATEGORIES.includes(req.body.category)) {
+    image.category = req.body.category;
+  }
+
+  await property.save();
   res.json(property);
 });
 
@@ -139,10 +230,12 @@ router.delete('/:id/images/:imageId', async (req, res) => {
   const image = property.images.id(req.params.imageId);
   if (!image) return res.status(404).json({ error: 'Image not found' });
 
-  try {
-    await cloudinary.uploader.destroy(image.publicId);
-  } catch (err) {
-    console.error('Cloudinary delete failed:', err.message);
+  if (shouldDeleteFromCloudinary(image.publicId)) {
+    try {
+      await cloudinary.uploader.destroy(image.publicId);
+    } catch (err) {
+      console.error('Cloudinary delete failed:', err.message);
+    }
   }
 
   image.deleteOne();
@@ -157,6 +250,7 @@ router.delete('/:id', async (req, res) => {
 
   // Remove the property's pictures from Cloudinary as well
   for (const image of property.images) {
+    if (!shouldDeleteFromCloudinary(image.publicId)) continue;
     try {
       await cloudinary.uploader.destroy(image.publicId);
     } catch (err) {

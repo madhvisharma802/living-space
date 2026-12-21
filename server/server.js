@@ -19,7 +19,12 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/admin/properties', require('./routes/adminProperties'));
 app.use('/api/properties', require('./routes/properties'));
+app.use('/api/enquiries', require('./routes/enquiries'));
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
 app.use('/admin', express.static(path.join(__dirname, '..', 'admin-site')));
+app.use('/images', express.static(path.join(__dirname, '..', 'public-site', 'images'), { maxAge: '7d' }));
 app.use(express.static(path.join(__dirname, '..', 'public-site')));
 
 // Catches errors so the server never crashes or leaks details

@@ -1,149 +1,604 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Living Space Admin</title>
-<style>
-:root{--ink:#262624;--bg:#f1efeb;--line:#dcd6ca;--moss:#6b705c;--red:#a4402f}
-*{box-sizing:border-box;margin:0}
-body{font-family:system-ui,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
-input,select,textarea,button{font:inherit;padding:10px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:4px;width:100%}
-button{width:auto;cursor:pointer}
-button.p{background:var(--ink);color:#fff;border-color:var(--ink)}
-button.d{color:var(--red)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--moss)}
-.hide{display:none!important}
-#login{max-width:340px;margin:12vh auto;background:#fff;padding:32px;border:1px solid var(--line);display:grid;gap:12px}
-#app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
-aside{background:var(--ink);color:#fff;padding:24px 16px;display:flex;flex-direction:column;gap:6px}
-aside h2{font-size:19px;margin-bottom:18px}
-aside button{background:none;border:0;color:#cfc9bc;text-align:left;width:100%}
-aside button.on{background:#3a3a37;color:#fff}
-main{padding:28px 32px;overflow-x:auto}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0 26px}
-.stat{background:#fff;border:1px solid var(--line);padding:16px}
-.stat b{font-size:28px;display:block}
-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line)}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
-th{background:#f7f5f1;font-weight:600}
-.th{width:54px;height:40px;background:#ddd center/cover;border-radius:3px}
-.tag{padding:2px 10px;border-radius:99px;font-size:13px;background:#e8e4da}
-.tag.on{background:#dfe5d3;color:#3d4a24}
-.acts{display:flex;gap:6px;flex-wrap:wrap}
-.top{display:flex;justify-content:space-between;align-items:center}
-#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding:30px 12px;overflow:auto;z-index:20}
-#modal form{background:#fff;padding:26px;width:100%;max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:12px;border-radius:6px}
-#modal .full{grid-column:1/-1}
-label{font-size:13px;color:#5b564c;display:block;margin-bottom:3px}
-.imgs{display:flex;gap:8px;flex-wrap:wrap}
-.imgs div{position:relative;width:84px;height:64px;background:center/cover;border-radius:4px}
-.imgs button{position:absolute;top:2px;right:2px;padding:0 6px;background:#fff}
-#toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:4px;z-index:30}
-.err{color:var(--red);min-height:20px}
-@media(max-width:760px){#app{grid-template-columns:1fr}aside{flex-direction:row;flex-wrap:wrap}main{padding:18px 12px}}
-</style></head><body>
-<form id="login"><h2>Living Space Admin</h2><input id="em" type="email" placeholder="Email" required autocomplete="username"><input id="pw" type="password" placeholder="Password" required autocomplete="current-password"><button class="p" style="width:100%">Log in</button><div class="err" id="lerr"></div></form>
-
-<div id="app" class="hide">
-<aside><h2>Living Space</h2><button data-t="props" class="on">Properties</button><button data-t="enq">Enquiries</button><a href="/" target="_blank" style="color:#cfc9bc;padding:10px 12px;text-decoration:none">View public site</a><button id="out" style="margin-top:auto">Log out</button></aside>
-<main>
-<div class="stats" id="stats"></div>
-<section id="tprops"><div class="top"><h2>Properties</h2><button class="p" id="add">Add property</button></div><br><div style="overflow-x:auto"><table><thead><tr><th></th><th>Property</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pbody"></tbody></table></div></section>
-<section id="tenq" class="hide"><h2>Enquiries</h2><br><div style="overflow-x:auto"><table><thead><tr><th>From</th><th>Property</th><th>Message</th><th>Status</th><th></th></tr></thead><tbody id="ebody"></tbody></table></div></section>
-</main></div>
-
-<div id="modal" class="hide"><form id="pf">
-<h2 class="full" id="mt">Add property</h2>
-<div class="full"><label>Title</label><input name="title" required maxlength="150"></div>
-<div><label>Price (INR)</label><input name="price" type="number" min="0" required></div>
-<div><label>Location</label><input name="location" required maxlength="150"></div>
-<div><label>Type</label><select name="propertyType"><option>apartment</option><option>villa</option><option>independent house</option><option>plot</option><option>commercial</option></select></div>
-<div><label>Availability</label><select name="availability"><option>available</option><option>under offer</option><option>sold</option><option>rented</option></select></div>
-<div><label>Bedrooms</label><input name="bedrooms" type="number" min="0" value="0"></div>
-<div><label>Bathrooms</label><input name="bathrooms" type="number" min="0" value="0"></div>
-<div><label>Area (sq ft)</label><input name="area" type="number" min="0" value="0"></div>
-<div><label>Amenities (comma separated)</label><input name="amenities"></div>
-<div class="full"><label>Description</label><textarea name="description" rows="4" maxlength="5000"></textarea></div>
-<div class="full"><label><input type="checkbox" name="featured" style="width:auto"> Show as featured on the homepage</label></div>
-<div class="full"><label>Images (JPG, PNG or WebP, up to 5 MB each)</label><input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple><div class="imgs" id="imgs" style="margin-top:8px"></div></div>
-<div class="err full" id="merr"></div>
-<div class="full acts"><button class="p" id="save">Save property</button><button type="button" id="cancel">Cancel</button></div>
-</form></div>
-<div id="toast" class="hide" role="status"></div>
-
-<script>
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const inr=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
-let props=[],enq=[],editing=null;
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('hide');setTimeout(()=>e.classList.add('hide'),2800)}
-async function api(path,o={}){
-  const h={Authorization:'Bearer '+localStorage.getItem('adminToken')};
-  if(o.json){h['Content-Type']='application/json';o.body=JSON.stringify(o.json);delete o.json}
-  const r=await fetch(path,{...o,headers:h});
-  if(r.status===401){logout();throw new Error('Please log in again')}
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(d.error||'Something went wrong');
-  return d;
-}
-function logout(){localStorage.removeItem('adminToken');$('#app').classList.add('hide');$('#login').classList.remove('hide')}
-$('#out').onclick=logout;
-$('#login').onsubmit=async e=>{
-  e.preventDefault();$('#lerr').textContent='';
-  try{
-    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});
-    const d=await r.json();if(!r.ok)throw new Error(d.error);
-    localStorage.setItem('adminToken',d.token);$('#pw').value='';start();
-  }catch(err){$('#lerr').textContent=err.message}
-};
-async function start(){
-  try{await api('/api/auth/me')}catch{return}
-  $('#login').classList.add('hide');$('#app').classList.remove('hide');await load();
-}
-async function load(){
-  try{[props,enq]=await Promise.all([api('/api/admin/properties'),api('/api/enquiries')]);render()}catch(e){toast(e.message)}
-}
-function render(){
-  const pub=props.filter(p=>p.published).length;
-  $('#stats').innerHTML=[['Total properties',props.length],['Published',pub],['Unpublished',props.length-pub],['Total enquiries',enq.length],['New enquiries',enq.filter(e=>e.status==='new').length]].map(([l,n])=>`<div class="stat"><b>${n}</b>${l}</div>`).join('');
-  $('#pbody').innerHTML=props.length?props.map(p=>`<tr><td><div class="th" style="background-image:url('${esc(p.images?.[0]?.url||'')}')"></div></td><td><b>${esc(p.title)}</b>${p.featured?' <span class="tag">featured</span>':''}<br>${esc(p.location)}</td><td>${inr(p.price)}</td><td><span class="tag ${p.published?'on':''}">${p.published?'Published':'Unpublished'}</span></td><td class="acts"><button data-a="edit" data-id="${p._id}">Edit</button><button data-a="pub" data-id="${p._id}">${p.published?'Unpublish':'Publish'}</button><button class="d" data-a="del" data-id="${p._id}">Delete</button></td></tr>`).join(''):'<tr><td colspan="5">No properties yet. Select Add property to create your first listing.</td></tr>';
-  $('#ebody').innerHTML=enq.length?enq.map(e=>`<tr><td><b>${esc(e.name)}</b><br>${esc(e.email)}<br>${esc(e.phone)}</td><td>${esc(e.property?.title||'General enquiry')}</td><td style="max-width:320px;white-space:pre-line">${esc(e.message)}</td><td><select data-s="${e._id}">${['new','contacted','closed'].map(s=>`<option ${e.status===s?'selected':''}>${s}</option>`).join('')}</select></td><td><button class="d" data-ed="${e._id}">Delete</button></td></tr>`).join(''):'<tr><td colspan="5">No enquiries yet.</td></tr>';
-}
-document.querySelectorAll('aside [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('aside [data-t]').forEach(x=>x.classList.toggle('on',x===b));$('#tprops').classList.toggle('hide',b.dataset.t!=='props');$('#tenq').classList.toggle('hide',b.dataset.t!=='enq')});
-$('#pbody').onclick=async e=>{
-  const b=e.target.closest('button');if(!b)return;const p=props.find(x=>x._id===b.dataset.id);
-  try{
-    if(b.dataset.a==='edit')openForm(p);
-    if(b.dataset.a==='pub'){await api(`/api/admin/properties/${p._id}/publish`,{method:'PATCH',json:{published:!p.published}});toast(p.published?'Unpublished':'Published');load()}
-    if(b.dataset.a==='del'&&confirm(`Delete "${p.title}"? This also removes its images and cannot be undone.`)){await api('/api/admin/properties/'+p._id,{method:'DELETE'});toast('Deleted');load()}
-  }catch(err){toast(err.message)}
-};
-$('#ebody').onchange=async e=>{if(!e.target.dataset.s)return;try{await api('/api/enquiries/'+e.target.dataset.s,{method:'PATCH',json:{status:e.target.value}});toast('Status updated');load()}catch(err){toast(err.message)}};
-$('#ebody').onclick=async e=>{const id=e.target.dataset.ed;if(id&&confirm('Delete this enquiry?')){try{await api('/api/enquiries/'+id,{method:'DELETE'});toast('Deleted');load()}catch(err){toast(err.message)}}};
-function showImgs(){
-  $('#imgs').innerHTML=(editing?.images||[]).map(i=>`<div style="background-image:url('${esc(i.url)}')"><button type="button" data-img="${i._id}" title="Remove image">x</button></div>`).join('')||'<span style="color:#888">No images yet</span>';
-}
-function openForm(p){
-  editing=p||null;const f=$('#pf');f.reset();$('#merr').textContent='';$('#mt').textContent=p?'Edit property':'Add property';
-  if(p){['title','price','location','propertyType','availability','bedrooms','bathrooms','area','description'].forEach(k=>f[k].value=p[k]??'');f.amenities.value=(p.amenities||[]).join(', ');f.featured.checked=!!p.featured}
-  showImgs();$('#modal').classList.remove('hide');
-}
-$('#add').onclick=()=>openForm();
-$('#cancel').onclick=()=>$('#modal').classList.add('hide');
-$('#imgs').onclick=async e=>{
-  const id=e.target.dataset.img;if(!id||!confirm('Remove this image?'))return;
-  try{editing=await api(`/api/admin/properties/${editing._id}/images/${id}`,{method:'DELETE'});showImgs();load()}catch(err){$('#merr').textContent=err.message}
-};
-$('#pf').onsubmit=async e=>{
-  e.preventDefault();const f=e.target,b=$('#save');b.disabled=true;$('#merr').textContent='';
-  const data={title:f.title.value,price:Number(f.price.value),location:f.location.value,propertyType:f.propertyType.value,availability:f.availability.value,bedrooms:Number(f.bedrooms.value),bathrooms:Number(f.bathrooms.value),area:Number(f.area.value),amenities:f.amenities.value,description:f.description.value,featured:f.featured.checked};
-  try{
-    const saved=editing?await api('/api/admin/properties/'+editing._id,{method:'PUT',json:data}):await api('/api/admin/properties',{method:'POST',json:data});
-    if($('#files').files.length){
-      const fd=new FormData();[...$('#files').files].forEach(x=>fd.append('images',x));
-      await api(`/api/admin/properties/${saved._id}/images`,{method:'POST',body:fd});
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Living Space Admin Console</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
+    :root {
+      --ink: #1e1f1c;
+      --deep: #18211b;
+      --bg: #f6f4f0;
+      --surface: #ffffff;
+      --sand: #ebe5d9;
+      --line: #dcd5c8;
+      --stone: #736d61;
+      --moss: #4d5c43;
+      --red: #9d3a2c;
     }
-    $('#files').value='';$('#modal').classList.add('hide');toast(editing?'Changes saved':'Property added. Select Publish to show it on the website.');load();
-  }catch(err){$('#merr').textContent=err.message}
-  b.disabled=false;
-};
-if(localStorage.getItem('adminToken'))start();
-</script></body></html>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Hanken Grotesk', system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 14.5px; line-height: 1.5; }
+    h1, h2, .brand { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
+    input, select, textarea, button { font: inherit; padding: 9px 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 0; width: 100%; }
+    button { width: auto; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+    button:hover { border-color: var(--ink); }
+    button.p { background: var(--deep); color: #fff; border-color: var(--deep); font-weight: 500; }
+    button.p:hover { background: var(--moss); border-color: var(--moss); }
+    button.sm { padding: 5px 10px; font-size: 12.5px; }
+    button.d { color: var(--red); }
+    button.d:hover { background: #fdf0ee; border-color: var(--red); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--moss); outline-offset: 1px; }
+    .hide { display: none !important; }
+
+    /* Login */
+    #login { max-width: 380px; margin: 12vh auto; background: #fff; padding: 36px 32px; border: 1px solid var(--line); display: grid; gap: 14px; box-shadow: 0 20px 50px rgba(24,33,27,.08); }
+    #login h2 { font-size: 34px; line-height: 1.1; }
+    #login p { color: var(--stone); font-size: 14px; margin-top: -6px; }
+
+    /* App Shell */
+    #app { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+    aside { background: var(--deep); color: #fff; padding: 26px 16px; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh; }
+    .brand { font-size: 28px; padding: 0 10px 20px; border-bottom: 1px solid #2b382f; margin-bottom: 12px; }
+    aside button, aside a { background: none; border: 0; color: #cfd6c6; text-align: left; width: 100%; padding: 10px 12px; text-decoration: none; font-size: 14.5px; display: block; }
+    aside button:hover, aside a:hover { color: #fff; background: #233027; }
+    aside button.on { background: var(--moss); color: #fff; font-weight: 500; }
+
+    main { padding: 30px 36px; overflow-x: auto; max-width: 1320px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 14px; margin-bottom: 28px; }
+    .stat { background: #fff; border: 1px solid var(--line); padding: 18px 20px; }
+    .stat b { font-family: 'Instrument Serif', serif; font-size: 36px; font-weight: 400; display: block; line-height: 1.05; }
+    .stat span { font-size: 12.5px; color: var(--stone); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    .top h2 { font-size: 34px; }
+    .table-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; min-width: 720px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--sand); vertical-align: middle; }
+    th { background: #faf8f4; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--stone); }
+    .th { width: 72px; height: 52px; background: var(--sand) center/cover; border: 1px solid var(--line); position: relative; }
+    .th-count { position: absolute; right: 2px; bottom: 2px; background: rgba(24,33,27,.82); color: #fff; font-size: 10px; padding: 0 4px; }
+    .tag { display: inline-block; padding: 2px 9px; font-size: 11.5px; font-weight: 600; background: var(--sand); color: var(--ink); letter-spacing: 0.02em; }
+    .tag.on { background: #dfe6d5; color: #2f421f; }
+    .tag.warn { background: #f5e6cc; color: #6e4a12; }
+    .tag.rent { background: #e1e8ec; color: #244052; }
+    .tag.sell { background: #f3e0db; color: #7a2d21; }
+    .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Modal */
+    #modal { position: fixed; inset: 0; background: rgba(15, 20, 17, 0.6); display: flex; justify-content: center; align-items: flex-start; padding: 28px 14px; overflow-y: auto; z-index: 40; }
+    #modal form { background: #fff; padding: 28px 30px; width: 100%; max-width: 820px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(0,0,0,.22); }
+    #modal .full { grid-column: 1 / -1; }
+    #modal h2 { font-size: 32px; border-bottom: 1px solid var(--sand); padding-bottom: 10px; }
+    .sect-label { grid-column: 1 / -1; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--moss); margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--sand); }
+    label { font-size: 12.5px; font-weight: 500; color: var(--stone); display: block; margin-bottom: 4px; }
+    .hint { font-size: 12px; color: var(--stone); margin-top: 3px; }
+
+    /* Multi-photo manager */
+    .img-manager { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; margin-top: 10px; }
+    .img-card { border: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; }
+    .img-card .preview { aspect-ratio: 4/3; background: var(--sand) center/cover; position: relative; }
+    .img-card .cover-badge { position: absolute; left: 6px; top: 6px; background: var(--deep); color: #fff; font-size: 10.5px; font-weight: 600; padding: 2px 7px; }
+    .img-card .meta { padding: 8px; display: grid; gap: 6px; }
+    .img-card .meta input, .img-card .meta select { padding: 5px 7px; font-size: 12.5px; }
+    .img-card .row-btns { display: flex; gap: 4px; justify-content: space-between; }
+
+    .upload-zone { border: 1.5px dashed var(--line); background: #faf8f4; padding: 18px; text-align: center; cursor: pointer; }
+    .upload-zone:hover { border-color: var(--moss); background: #f2f4ef; }
+    #pendingList { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+    .pending-item { border: 1px solid var(--line); padding: 6px; background: #fff; display: grid; gap: 5px; }
+    .pending-item img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+    .pending-item input, .pending-item select { padding: 5px 6px; font-size: 12px; }
+
+    #toast { position: fixed; bottom: 22px; right: 22px; background: var(--deep); color: #fff; padding: 12px 20px; z-index: 60; box-shadow: 0 12px 28px rgba(0,0,0,.22); font-size: 14px; }
+    .err { color: var(--red); font-weight: 500; min-height: 20px; }
+
+    @media (max-width: 820px) {
+      #app { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+      .brand { border: 0; margin: 0; padding: 4px 8px; font-size: 24px; }
+      aside button, aside a { width: auto; }
+      main { padding: 20px 14px; }
+      #modal form { grid-template-columns: 1fr; padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <form id="login">
+    <h2>Living Space</h2>
+    <p>Sign in to manage listings, photo galleries, and enquiries.</p>
+    <div>
+      <label for="em">Email</label>
+      <input id="em" type="email" placeholder="admin@livingspace.in" required autocomplete="username">
+    </div>
+    <div>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" placeholder="Enter password" required autocomplete="current-password">
+    </div>
+    <button class="p" style="width:100%">Log in</button>
+    <div class="err" id="lerr"></div>
+  </form>
+
+  <div id="app" class="hide">
+    <aside>
+      <div class="brand">Living Space</div>
+      <button data-t="props" class="on">Properties</button>
+      <button data-t="enq">Enquiries &amp; Viewings</button>
+      <a href="/" target="_blank" rel="noopener">View public site &nearr;</a>
+      <button id="out" style="margin-top:auto">Log out</button>
+    </aside>
+
+    <main>
+      <div class="stats" id="stats"></div>
+
+      <section id="tprops">
+        <div class="top">
+          <h2>Properties</h2>
+          <button class="p" id="add">+ Add property</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Cover</th>
+                <th>Residence</th>
+                <th>Type / Purpose</th>
+                <th>Price</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tenq" class="hide">
+        <div class="top">
+          <h2>Enquiries &amp; Viewing Requests</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Contact</th>
+                <th>Property</th>
+                <th>Message / Schedule</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ebody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Property Modal -->
+  <div id="modal" class="hide">
+    <form id="pf">
+      <h2 class="full" id="mt">Add property</h2>
+
+      <div class="sect-label">Basic Information</div>
+      <div class="full"><label>Title</label><input name="title" placeholder="e.g. Light Apartment, Bandra" required maxlength="150"></div>
+      <div><label>Purpose</label><select name="purpose"><option value="sale">For sale (Buy)</option><option value="rent">For rent (Lease)</option></select></div>
+      <div><label>Property type</label><select name="propertyType"><option value="apartment">Apartment</option><option value="villa">Villa</option><option value="independent house">Independent house</option><option value="plot">Plot</option><option value="commercial">Commercial</option></select></div>
+      <div><label>Price or monthly rent (INR)</label><input name="price" type="number" min="0" required></div>
+      <div><label>Location</label><input name="location" placeholder="e.g. Bandra West, Mumbai" required maxlength="150"></div>
+      <div><label>Furnishing</label><select name="furnishing"><option value="unfurnished">Unfurnished</option><option value="semi-furnished">Semi-furnished</option><option value="furnished">Furnished</option></select></div>
+      <div><label>Availability</label><select name="availability"><option value="available">Available</option><option value="under offer">Under offer</option><option value="sold">Sold</option><option value="rented">Rented</option></select></div>
+
+      <div class="sect-label">Specifications &amp; Details</div>
+      <div><label>Bedrooms</label><input name="bedrooms" type="number" min="0" value="0"></div>
+      <div><label>Bathrooms</label><input name="bathrooms" type="number" min="0" value="0"></div>
+      <div><label>Area (sq ft)</label><input name="area" type="number" min="0" value="0"></div>
+      <div><label>Floor</label><input name="floor" placeholder="e.g. 5th of 9 floors"></div>
+      <div><label>Parking</label><input name="parking" placeholder="e.g. 2 covered slots"></div>
+      <div><label>Facing / light</label><input name="facing" placeholder="e.g. South-West"></div>
+      <div><label>Property age / status</label><input name="propertyAge" placeholder="e.g. Ready to move · Built 2023"></div>
+      <div><label>RERA Registration ID (optional)</label><input name="reraId" placeholder="e.g. P51800049218"></div>
+      <div><label>Monthly maintenance (INR, optional)</label><input name="maintenance" type="number" min="0" value="0"></div>
+      <div><label>Security deposit (INR, for rent)</label><input name="deposit" type="number" min="0" value="0"></div>
+      <div><label>Floor plan URL (optional)</label><input name="floorPlanUrl" placeholder="https://..."></div>
+      <div><label>Video walkthrough URL (optional)</label><input name="videoUrl" placeholder="https://..."></div>
+
+      <div class="sect-label">Copy, Highlights &amp; Amenities</div>
+      <div class="full"><label>Architectural description</label><textarea name="description" rows="4" maxlength="5000" placeholder="Describe the light, layout, materials, and neighbourhood..."></textarea></div>
+      <div class="full"><label>Key highlights (one per line)</label><textarea name="highlights" rows="3" placeholder="11-ft tall ceilings with Burma teak doors&#10;Private sea-facing balcony"></textarea></div>
+      <div class="full"><label>Amenities (comma separated)</label><input name="amenities" placeholder="Lift, Covered parking, Gym, 24x7 Security, Power backup"></div>
+      <div class="full"><label>Nearby landmarks (one per line: Place | Distance)</label><textarea name="nearby" rows="3" placeholder="Pali Hill Promenade | 0.4 km&#10;Bandra Station | 2.1 km"></textarea></div>
+      <div class="full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="featured" style="width:auto"> Show as featured on the homepage</label></div>
+
+      <div class="sect-label">Photographs (up to 25 per property)</div>
+      <div class="full">
+        <div class="upload-zone" id="uploadZone">
+          <strong>Add photographs</strong> — click to select JPG, PNG or WebP (up to 8 MB each, 15 per upload).
+          <div class="hint">Tip: add living room, dining, kitchen, bedrooms, bathrooms, balconies, and exterior views.</div>
+          <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple style="display:none">
+        </div>
+        <div id="pendingList"></div>
+        <div id="imgsWrap" style="margin-top:14px">
+          <label>Saved gallery (first photo is the cover image)</label>
+          <div class="img-manager" id="imgs"></div>
+        </div>
+      </div>
+
+      <div class="err full" id="merr"></div>
+      <div class="full acts" style="padding-top:8px;border-top:1px solid var(--sand)">
+        <button class="p" type="submit" id="save">Save property</button>
+        <button type="button" id="cancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast" class="hide" role="status"></div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const inr = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(n) || 0);
+    const CATS = ['exterior', 'living', 'dining', 'kitchen', 'bedroom', 'bathroom', 'balcony', 'amenity', 'floorplan', 'other'];
+
+    let props = [];
+    let enq = [];
+    let editing = null;
+    let pendingFiles = []; // { file, caption, category, url }
+
+    function toast(t) {
+      const e = $('#toast');
+      e.textContent = t;
+      e.classList.remove('hide');
+      setTimeout(() => e.classList.add('hide'), 3000);
+    }
+
+    async function api(path, o = {}) {
+      const h = { Authorization: 'Bearer ' + localStorage.getItem('adminToken') };
+      if (o.json) {
+        h['Content-Type'] = 'application/json';
+        o.body = JSON.stringify(o.json);
+        delete o.json;
+      }
+      const r = await fetch(path, { ...o, headers: h });
+      if (r.status === 401) { logout(); throw new Error('Please log in again'); }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Something went wrong');
+      return d;
+    }
+
+    function logout() {
+      localStorage.removeItem('adminToken');
+      $('#app').classList.add('hide');
+      $('#login').classList.remove('hide');
+    }
+    $('#out').onclick = logout;
+
+    $('#login').onsubmit = async (e) => {
+      e.preventDefault();
+      $('#lerr').textContent = '';
+      try {
+        const r = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('#em').value, password: $('#pw').value })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        localStorage.setItem('adminToken', d.token);
+        $('#pw').value = '';
+        start();
+      } catch (err) {
+        $('#lerr').textContent = err.message;
+      }
+    };
+
+    async function start() {
+      try { await api('/api/auth/me'); } catch { return; }
+      $('#login').classList.add('hide');
+      $('#app').classList.remove('hide');
+      await load();
+    }
+
+    async function load() {
+      try {
+        [props, enq] = await Promise.all([api('/api/admin/properties'), api('/api/enquiries')]);
+        render();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    function render() {
+      const pub = props.filter((p) => p.published).length;
+      const totalPhotos = props.reduce((acc, p) => acc + (p.images?.length || 0), 0);
+      $('#stats').innerHTML = [
+        ['Total listings', props.length],
+        ['Published', pub],
+        ['Total photos', totalPhotos],
+        ['Enquiries', enq.length],
+        ['New leads', enq.filter((e) => e.status === 'new').length]
+      ].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+
+      $('#pbody').innerHTML = props.length
+        ? props.map((p) => `<tr>
+            <td>
+              <div class="th" style="background-image:url('${esc(p.images?.[0]?.url || '')}')">
+                <span class="th-count">${p.images?.length || 0}</span>
+              </div>
+            </td>
+            <td>
+              <b>${esc(p.title)}</b>${p.featured ? ' <span class="tag warn">Featured</span>' : ''}
+              <div style="font-size:12.5px;color:var(--stone)">${esc(p.location)} &middot; ${p.bedrooms || 0} BHK &middot; ${p.area || 0} sq ft</div>
+            </td>
+            <td>
+              <span class="tag ${p.purpose === 'rent' ? 'rent' : ''}">${p.purpose === 'rent' ? 'For rent' : 'For sale'}</span>
+              <div style="font-size:12px;color:var(--stone);margin-top:3px;text-transform:capitalize">${esc(p.propertyType)} &middot; ${esc(p.furnishing || 'unfurnished')}</div>
+            </td>
+            <td><b>${inr(p.price)}</b>${p.purpose === 'rent' ? '<div style="font-size:11.5px;color:var(--stone)">/ month</div>' : ''}</td>
+            <td>
+              <span class="tag ${p.published ? 'on' : ''}">${p.published ? 'Published' : 'Draft'}</span>
+              <div style="font-size:11.5px;color:var(--stone);margin-top:3px;text-transform:capitalize">${esc(p.availability)}</div>
+            </td>
+            <td class="acts">
+              <button class="sm" data-a="edit" data-id="${p._id}">Edit &amp; Photos</button>
+              <button class="sm" data-a="pub" data-id="${p._id}">${p.published ? 'Unpublish' : 'Publish'}</button>
+              <button class="sm d" data-a="del" data-id="${p._id}">Delete</button>
+            </td>
+          </tr>`).join('')
+        : '<tr><td colspan="6" style="padding:28px;text-align:center;color:var(--stone)">No properties yet. Click "+ Add property" to create your first listing.</td></tr>';
+
+      $('#ebody').innerHTML = enq.length
+        ? enq.map((e) => {
+            const kind = e.kind || 'enquiry';
+            const sched = e.preferredDate ? `<div style="font-size:12px;color:var(--moss);font-weight:600;margin-top:4px">Requested: ${esc(e.preferredDate)} ${esc(e.preferredTime || '')}</div>` : '';
+            return `<tr>
+              <td><span class="tag ${kind === 'sell' ? 'sell' : kind === 'viewing' ? 'on' : ''}" style="text-transform:capitalize">${esc(kind)}</span></td>
+              <td><b>${esc(e.name)}</b><br><span style="font-size:12.5px;color:var(--stone)">${esc(e.email)}</span>${e.phone ? `<br><span style="font-size:12.5px">${esc(e.phone)}</span>` : ''}</td>
+              <td>${esc(e.property?.title || 'General / Owner submission')}</td>
+              <td style="max-width:320px;white-space:pre-line;font-size:13.5px">${esc(e.message)}${sched}</td>
+              <td><select data-s="${e._id}" style="min-width:110px">${['new', 'contacted', 'closed'].map((s) => `<option ${e.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+              <td><button class="sm d" data-ed="${e._id}">Delete</button></td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="6" style="padding:28px;text-align:center;color:var(--stone)">No enquiries yet.</td></tr>';
+    }
+
+    document.querySelectorAll('aside [data-t]').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('aside [data-t]').forEach((x) => x.classList.toggle('on', x === b));
+        $('#tprops').classList.toggle('hide', b.dataset.t !== 'props');
+        $('#tenq').classList.toggle('hide', b.dataset.t !== 'enq');
+      };
+    });
+
+    $('#pbody').onclick = async (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const p = props.find((x) => x._id === b.dataset.id);
+      if (!p) return;
+      try {
+        if (b.dataset.a === 'edit') openForm(p);
+        if (b.dataset.a === 'pub') {
+          await api(`/api/admin/properties/${p._id}/publish`, { method: 'PATCH', json: { published: !p.published } });
+          toast(p.published ? 'Moved to drafts' : 'Published live');
+          load();
+        }
+        if (b.dataset.a === 'del' && confirm(`Delete "${p.title}" and all its photos?`)) {
+          await api('/api/admin/properties/' + p._id, { method: 'DELETE' });
+          toast('Property deleted');
+          load();
+        }
+      } catch (err) {
+        toast(err.message);
+      }
+    };
+
+    $('#ebody').onchange = async (e) => {
+      if (!e.target.dataset.s) return;
+      try {
+        await api('/api/enquiries/' + e.target.dataset.s, { method: 'PATCH', json: { status: e.target.value } });
+        toast('Enquiry status updated');
+        load();
+      } catch (err) {
+        toast(err.message);
+      }
+    };
+
+    $('#ebody').onclick = async (e) => {
+      const id = e.target.dataset.ed;
+      if (id && confirm('Delete this enquiry?')) {
+        try {
+          await api('/api/enquiries/' + id, { method: 'DELETE' });
+          toast('Enquiry deleted');
+          load();
+        } catch (err) {
+          toast(err.message);
+        }
+      }
+    };
+
+    /* Photo Manager */
+    function renderPending() {
+      $('#pendingList').innerHTML = pendingFiles.map((item, i) => `
+        <div class="pending-item">
+          <img src="${item.url}" alt="New upload">
+          <input type="text" placeholder="Caption (e.g. Living room)" data-pcap="${i}" value="${esc(item.caption)}">
+          <select data-pcat="${i}">${CATS.map((c) => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+          <button type="button" class="sm d" data-prem="${i}">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    function showImgs() {
+      const imgs = editing?.images || [];
+      $('#imgsWrap').classList.toggle('hide', !editing);
+      $('#imgs').innerHTML = imgs.length
+        ? imgs.map((i, idx) => `
+            <div class="img-card" data-img-id="${i._id}">
+              <div class="preview" style="background-image:url('${esc(i.url)}')">
+                ${idx === 0 ? '<span class="cover-badge">Cover</span>' : ''}
+              </div>
+              <div class="meta">
+                <input type="text" data-cap="${i._id}" value="${esc(i.caption || '')}" placeholder="Photo caption">
+                <select data-cat="${i._id}">${CATS.map((c) => `<option value="${c}" ${(i.category || 'other') === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+                <div class="row-btns">
+                  ${idx > 0 ? `<button type="button" class="sm" data-cover="${i._id}">Set cover</button>` : '<button type="button" class="sm" data-save-img="' + i._id + '">Save label</button>'}
+                  <button type="button" class="sm d" data-img="${i._id}">Delete</button>
+                </div>
+                ${idx > 0 ? `<button type="button" class="sm" data-save-img="${i._id}">Save label</button>` : ''}
+              </div>
+            </div>
+          `).join('')
+        : '<span style="color:var(--stone);font-size:13px">No saved photographs yet. Upload above.</span>';
+    }
+
+    $('#uploadZone').onclick = () => $('#files').click();
+    $('#files').onchange = () => {
+      [...$('#files').files].forEach((file) => {
+        pendingFiles.push({ file, caption: '', category: 'other', url: URL.createObjectURL(file) });
+      });
+      $('#files').value = '';
+      renderPending();
+    };
+
+    $('#pendingList').oninput = (e) => {
+      if (e.target.dataset.pcap !== undefined) pendingFiles[Number(e.target.dataset.pcap)].caption = e.target.value;
+    };
+    $('#pendingList').onchange = (e) => {
+      if (e.target.dataset.pcat !== undefined) pendingFiles[Number(e.target.dataset.pcat)].category = e.target.value;
+    };
+    $('#pendingList').onclick = (e) => {
+      if (e.target.dataset.prem !== undefined) {
+        const idx = Number(e.target.dataset.prem);
+        URL.revokeObjectURL(pendingFiles[idx].url);
+        pendingFiles.splice(idx, 1);
+        renderPending();
+      }
+    };
+
+    $('#imgs').onclick = async (e) => {
+      const delId = e.target.dataset.img;
+      if (delId && confirm('Remove this photograph from the property?')) {
+        try {
+          editing = await api(`/api/admin/properties/${editing._id}/images/${delId}`, { method: 'DELETE' });
+          showImgs(); load(); toast('Photo removed');
+        } catch (err) { $('#merr').textContent = err.message; }
+        return;
+      }
+
+      const saveId = e.target.dataset.saveImg;
+      if (saveId) {
+        const caption = $('#imgs').querySelector(`[data-cap="${saveId}"]`)?.value || '';
+        const category = $('#imgs').querySelector(`[data-cat="${saveId}"]`)?.value || 'other';
+        try {
+          editing = await api(`/api/admin/properties/${editing._id}/images/${saveId}`, { method: 'PATCH', json: { caption, category } });
+          showImgs(); toast('Caption & category saved');
+        } catch (err) { $('#merr').textContent = err.message; }
+        return;
+      }
+
+      const coverId = e.target.dataset.cover;
+      if (coverId) {
+        const order = [coverId, ...editing.images.map((i) => i._id).filter((id) => id !== coverId)];
+        try {
+          editing = await api(`/api/admin/properties/${editing._id}/images/reorder`, { method: 'PATCH', json: { order } });
+          showImgs(); load(); toast('Cover photo updated');
+        } catch (err) { $('#merr').textContent = err.message; }
+      }
+    };
+
+    function clearPending() {
+      pendingFiles.forEach((p) => URL.revokeObjectURL(p.url));
+      pendingFiles = [];
+      renderPending();
+    }
+
+    function openForm(p) {
+      editing = p || null;
+      clearPending();
+      const f = $('#pf');
+      f.reset();
+      $('#merr').textContent = '';
+      $('#mt').textContent = p ? 'Edit property & photos' : 'Add new property';
+
+      if (p) {
+        ['title', 'purpose', 'price', 'location', 'propertyType', 'furnishing', 'availability', 'bedrooms', 'bathrooms', 'area', 'floor', 'parking', 'facing', 'propertyAge', 'reraId', 'maintenance', 'deposit', 'floorPlanUrl', 'videoUrl', 'description']
+          .forEach((k) => { if (f[k]) f[k].value = p[k] ?? ''; });
+        f.amenities.value = (p.amenities || []).join(', ');
+        f.highlights.value = (p.highlights || []).join('\n');
+        f.nearby.value = (p.nearby || []).map((n) => `${n.label}${n.distance ? ' | ' + n.distance : ''}`).join('\n');
+        f.featured.checked = !!p.featured;
+      }
+      showImgs();
+      $('#modal').classList.remove('hide');
+    }
+
+    $('#add').onclick = () => openForm();
+    $('#cancel').onclick = () => { clearPending(); $('#modal').classList.add('hide'); };
+
+    $('#pf').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const b = $('#save');
+      b.disabled = true;
+      $('#merr').textContent = '';
+
+      const data = {
+        title: f.title.value.trim(),
+        purpose: f.purpose.value,
+        price: Number(f.price.value),
+        location: f.location.value.trim(),
+        propertyType: f.propertyType.value,
+        furnishing: f.furnishing.value,
+        availability: f.availability.value,
+        bedrooms: Number(f.bedrooms.value) || 0,
+        bathrooms: Number(f.bathrooms.value) || 0,
+        area: Number(f.area.value) || 0,
+        floor: f.floor.value.trim(),
+        parking: f.parking.value.trim(),
+        facing: f.facing.value.trim(),
+        propertyAge: f.propertyAge.value.trim(),
+        reraId: f.reraId.value.trim(),
+        maintenance: Number(f.maintenance.value) || 0,
+        deposit: Number(f.deposit.value) || 0,
+        floorPlanUrl: f.floorPlanUrl.value.trim(),
+        videoUrl: f.videoUrl.value.trim(),
+        description: f.description.value.trim(),
+        highlights: f.highlights.value,
+        amenities: f.amenities.value,
+        nearby: f.nearby.value,
+        featured: f.featured.checked
+      };
+
+      try {
+        const saved = editing
+          ? await api('/api/admin/properties/' + editing._id, { method: 'PUT', json: data })
+          : await api('/api/admin/properties', { method: 'POST', json: data });
+
+        if (pendingFiles.length) {
+          const fd = new FormData();
+          const meta = [];
+          pendingFiles.forEach((item) => {
+            fd.append('images', item.file);
+            meta.push({ caption: item.caption.trim(), category: item.category });
+          });
+          fd.append('meta', JSON.stringify(meta));
+          await api(`/api/admin/properties/${saved._id}/images`, { method: 'POST', body: fd });
+        }
+
+        clearPending();
+        $('#modal').classList.add('hide');
+        toast(editing ? 'Changes & photos saved' : 'Property created. Click Publish when ready.');
+        load();
+      } catch (err) {
+        $('#merr').textContent = err.message;
+      }
+      b.disabled = false;
+    };
+
+    if (localStorage.getItem('adminToken')) start();
+  </script>
+</body>
+</html>

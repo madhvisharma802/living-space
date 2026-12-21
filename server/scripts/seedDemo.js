@@ -1,4 +1,4 @@
-// Fills the database with sample properties and enquiries for demos.
+// Fills the database with sample properties (with full multi-photo galleries and rich details) and enquiries.
 //   Add demo data:     node server/scripts/seedDemo.js
 //   Remove demo data:  node server/scripts/seedDemo.js remove
 require('dotenv').config();
@@ -6,80 +6,224 @@ const mongoose = require('mongoose');
 const Property = require('../models/Property');
 const Enquiry = require('../models/Enquiry');
 
-const TAG = 'demo-seed'; // marks demo images so they can be removed later
+const TAG = 'demo-seed'; // marks demo records so they can be removed later
 
-// Draws a simple architectural placeholder picture (no outside image service needed)
-function art(seed, v) {
-  const pal = [
-    ['#d8cdb9', '#a89b82', '#3b3a36'],
-    ['#cfd3c4', '#8a9078', '#2f332a'],
-    ['#e2d6c6', '#b49a7c', '#3a322b'],
-    ['#c9cfd2', '#8d979b', '#2c3033']
-  ][seed % 4];
-  const [sky, mid, ink] = pal;
-  const w = 380 + v * 70;
-  const top = 330 + v * 35;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900">
-<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="#f4f2ee"/></linearGradient></defs>
-<rect width="1200" height="900" fill="url(#g)"/>
-<rect y="700" width="1200" height="200" fill="${mid}" opacity=".55"/>
-<rect x="230" y="${top}" width="${w}" height="${700 - top}" fill="${ink}"/>
-<rect x="${230 + w}" y="450" width="260" height="250" fill="${mid}"/>
-<rect x="${260 + v * 20}" y="${top + 50}" width="${w - 90}" height="90" fill="${sky}" opacity=".85"/>
-<rect x="${230 + w + 40}" y="500" width="70" height="200" fill="${ink}" opacity=".8"/>
-<rect x="${230 + w + 140}" y="500" width="80" height="80" fill="${sky}" opacity=".85"/>
-<rect x="180" y="690" width="${w + 380}" height="14" fill="${ink}" opacity=".35"/>
-</svg>`;
-  return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
-}
+const PHOTO_LIBRARY = {
+  hero: { url: '/images/hero-residence.jpg', publicId: TAG, caption: 'Architectural exterior & reflection courtyard', category: 'exterior' },
+  living: { url: '/images/living-room.jpg', publicId: TAG, caption: 'Sunlit living room with terrazzo flooring & teak doors', category: 'living' },
+  dining: { url: '/images/dining-room.jpg', publicId: TAG, caption: 'Airy dining room opening onto the living area', category: 'dining' },
+  kitchen: { url: '/images/kitchen.jpg', publicId: TAG, caption: 'Bespoke white oak & brushed steel modular kitchen', category: 'kitchen' },
+  bedroom: { url: '/images/master-bedroom.jpg', publicId: TAG, caption: 'Master suite with linen drapery & balcony access', category: 'bedroom' },
+  bathroom: { url: '/images/bathroom.jpg', publicId: TAG, caption: 'Spa-style bathroom with terrazzo vanity & fluted glass shower', category: 'bathroom' },
+  balcony: { url: '/images/balcony-sea-view.jpg', publicId: TAG, caption: 'Covered sea-facing balcony terrace at golden hour', category: 'balcony' }
+};
 
-function images(seed) {
-  return [0, 1, 2].map((v) => ({ url: art(seed, v), publicId: TAG }));
+function photoSet(order) {
+  return order.map((key) => ({ ...PHOTO_LIBRARY[key] }));
 }
 
 const properties = [
   {
-    title: 'The Courtyard House', location: 'Alibaug, Maharashtra', propertyType: 'villa',
-    price: 48500000, bedrooms: 4, bathrooms: 4, area: 4200, featured: true,
-    amenities: ['Private courtyard', 'Plunge pool', 'Staff quarters', 'Solar power'],
-    description: 'A single-storey house arranged around a planted courtyard, with deep verandahs and laterite walls that keep the interiors cool through summer.\n\nEvery bedroom opens onto the courtyard, and the long living room frames a view across the paddy fields.'
+    title: 'Light Apartment, Bandra',
+    location: 'Bandra West, Mumbai',
+    propertyType: 'apartment',
+    purpose: 'sale',
+    furnishing: 'semi-furnished',
+    price: 29000000,
+    bedrooms: 3,
+    bathrooms: 3,
+    area: 1650,
+    floor: '5th of 9 floors',
+    parking: '2 covered stilt slots',
+    facing: 'South-West (Sea breeze)',
+    propertyAge: 'Ready to move · Restored 2024',
+    maintenance: 12500,
+    reraId: 'P51800049218',
+    featured: true,
+    availability: 'available',
+    highlights: [
+      'Original cream terrazzo flooring restored throughout',
+      '11-ft tall ceilings with full-height Burma teak doors',
+      'Private sea-facing sit-out balcony',
+      'Cross-ventilated corner layout (only 2 apartments per floor)'
+    ],
+    nearby: [
+      { label: 'Pali Hill Promenade', distance: '0.4 km' },
+      { label: 'Carter Road Waterfront', distance: '0.9 km' },
+      { label: 'Bandra Railway Station', distance: '2.1 km' },
+      { label: 'Lilavati Hospital', distance: '2.4 km' },
+      { label: 'BKC Business District', distance: '4.5 km' }
+    ],
+    amenities: ['Sea-facing balcony', 'Covered parking', 'Concierge', 'Lift', '24x7 Security', 'Power backup', 'EV charging', 'Gym'],
+    description: 'A thoughtfully restored 1960s apartment in the leafy lanes of Bandra West, defined by 11-foot ceilings, polished cream terrazzo floors, and generous south-west windows that frame tropical canopies and ocean light.\n\nThe custom kitchen has been rebuilt in white oak and brushed stainless steel with honed marble counters. All three bedrooms are well proportioned with en-suite limewash bathrooms, and the living room flows seamlessly onto a deep, covered balcony designed for sunset evenings.',
+    images: photoSet(['living', 'balcony', 'dining', 'kitchen', 'bedroom', 'bathroom', 'hero'])
   },
   {
-    title: 'Light Apartment, Bandra', location: 'Bandra West, Mumbai', propertyType: 'apartment',
-    price: 29000000, bedrooms: 3, bathrooms: 2, area: 1650, featured: true,
-    amenities: ['Sea-facing balcony', 'Covered parking', 'Concierge', 'Gym'],
-    description: 'A restored 1960s apartment with tall ceilings, original terrazzo floors and generous south-facing windows.\n\nThe kitchen has been rebuilt in oak and steel, and the main bedroom has its own balcony.'
+    title: 'The Courtyard House',
+    location: 'Alibaug, Maharashtra',
+    propertyType: 'villa',
+    purpose: 'sale',
+    furnishing: 'furnished',
+    price: 48500000,
+    bedrooms: 4,
+    bathrooms: 4,
+    area: 4200,
+    floor: 'Ground + 1 (Single-storey wings)',
+    parking: '3 private covered bays',
+    facing: 'East',
+    propertyAge: 'Ready to move · Built 2023',
+    maintenance: 18000,
+    reraId: 'P52000051402',
+    featured: true,
+    availability: 'available',
+    highlights: [
+      'Board-formed concrete and teak louver architecture',
+      'Natural green stone reflection pool and landscaped court',
+      'Separate staff quarters and utility kitchen',
+      '10 kW rooftop solar array with rainwater harvesting'
+    ],
+    nearby: [
+      { label: 'Kihim Beach', distance: '1.8 km' },
+      { label: 'Mandwa Jetty (Ro-Ro Ferry)', distance: '6.2 km' },
+      { label: 'Alibaug Town Market', distance: '5.5 km' }
+    ],
+    amenities: ['Private courtyard', 'Plunge pool', 'Staff quarters', 'Solar power', 'Landscaped garden', 'Rainwater harvesting', 'Wi-Fi ready', 'Gated entry'],
+    description: 'A serene contemporary villa arranged around a planted tropical courtyard and reflection pool, with deep shaded verandahs and natural materials that keep every room effortlessly cool through summer.\n\nFloor-to-ceiling sliding doors erase the boundary between indoors and the garden. Each of the four bedrooms enjoys private garden outlooks, bespoke teak joinery, and quiet lime-plastered baths.',
+    images: photoSet(['hero', 'living', 'bedroom', 'dining', 'kitchen', 'bathroom'])
   },
   {
-    title: 'Hillside Villa', location: 'Mussoorie, Uttarakhand', propertyType: 'villa',
-    price: 52000000, bedrooms: 5, bathrooms: 5, area: 5100, featured: true,
-    amenities: ['Valley views', 'Fireplace', 'Terraced garden', 'Library'],
-    description: 'A stone and timber house set into the slope, stepping down in three levels so that every room has a view of the valley.\n\nThe double-height living room has a fireplace, and the terraced garden is planted with native species.'
+    title: 'Hillside Residence',
+    location: 'Mussoorie, Uttarakhand',
+    propertyType: 'villa',
+    purpose: 'sale',
+    furnishing: 'furnished',
+    price: 52000000,
+    bedrooms: 5,
+    bathrooms: 5,
+    area: 5100,
+    floor: '3 terraced levels',
+    parking: '3 private driveway spots',
+    facing: 'North-West (Valley views)',
+    propertyAge: 'Ready to move · Built 2022',
+    maintenance: 15000,
+    featured: true,
+    availability: 'available',
+    highlights: [
+      'Stepped three-level layout with unobstructed views',
+      'Double-height living room anchored by a stone hearth',
+      'Dedicated study and reading room',
+      'Wrap-around sunlit deck overlooking native flora'
+    ],
+    nearby: [
+      { label: 'Landour Clock Tower', distance: '2.2 km' },
+      { label: 'Mall Road', distance: '3.1 km' },
+      { label: 'Dehradun Airport', distance: '54 km' }
+    ],
+    amenities: ['Valley views', 'Fireplace', 'Terraced garden', 'Library', 'Guest suite', 'Power backup', 'Private parking'],
+    description: 'A warm timber and stone residence stepping gently down a quiet hillside so that every bedroom and living space frames long views across the valley.\n\nInteriors balance handmade lime plaster walls, natural oak cabinetry, and soft linen upholstery for an understated sanctuary ideal as a year-round home or weekend retreat.',
+    images: photoSet(['bedroom', 'dining', 'living', 'kitchen', 'bathroom', 'hero'])
   },
   {
-    title: 'The Garden Residence', location: 'Rajpur Road, Dehradun', propertyType: 'independent house',
-    price: 18500000, bedrooms: 3, bathrooms: 3, area: 2400, featured: false,
-    amenities: ['Mature garden', 'Home office', 'Two-car garage'],
-    description: 'A quiet family house behind a screen of old mango trees, with a home office and a kitchen that opens to the garden.\n\nBuilt in brick and lime plaster, it stays comfortable without air conditioning.'
+    title: 'The Garden Residence',
+    location: 'Rajpur Road, Dehradun',
+    propertyType: 'independent house',
+    purpose: 'sale',
+    furnishing: 'semi-furnished',
+    price: 18500000,
+    bedrooms: 3,
+    bathrooms: 3,
+    area: 2400,
+    floor: 'Ground + First floor',
+    parking: '2-car enclosed garage',
+    facing: 'East',
+    propertyAge: '4 years old',
+    maintenance: 4500,
+    featured: false,
+    availability: 'available',
+    highlights: [
+      'Mature private orchard garden with mango and frangipani trees',
+      'Sunlit ground-floor study / home office',
+      'Breathable lime-plaster interiors with cross ventilation'
+    ],
+    nearby: [
+      { label: 'Jakhan Market', distance: '1.1 km' },
+      { label: 'Pacific Mall Dehradun', distance: '2.4 km' },
+      { label: 'Max Super Speciality Hospital', distance: '2.8 km' }
+    ],
+    amenities: ['Mature garden', 'Home office', 'Two-car garage', 'Modular kitchen', 'Solar water heater', 'Security'],
+    description: 'A calm family home tucked behind a mature screen of trees along Rajpur Road, featuring a quiet study, open-plan dining room, and a bright modular kitchen.\n\nCrafted with natural stone, teak doors, and breathable finishes, it stays comfortable across seasons while remaining minutes from Dehradun’s best schools and cafes.',
+    images: photoSet(['dining', 'hero', 'kitchen', 'living', 'bedroom', 'bathroom'])
   },
   {
-    title: 'Concrete Loft', location: 'Indiranagar, Bengaluru', propertyType: 'apartment',
-    price: 16500000, bedrooms: 2, bathrooms: 2, area: 1300, featured: false, availability: 'under offer',
-    amenities: ['Double-height living room', 'Roof terrace', 'Lift'],
-    description: 'A top-floor loft with exposed concrete, a mezzanine bedroom and a private roof terrace.\n\nThe steel-framed windows run the full height of the living room and bring in light all day.'
+    title: 'Concrete Loft, Indiranagar',
+    location: 'Indiranagar, Bengaluru',
+    propertyType: 'apartment',
+    purpose: 'rent',
+    furnishing: 'furnished',
+    price: 150000,
+    deposit: 600000,
+    bedrooms: 2,
+    bathrooms: 2,
+    area: 1300,
+    floor: 'Top floor (4th of 4)',
+    parking: '1 covered basement slot',
+    facing: 'South-East',
+    propertyAge: '2 years old',
+    maintenance: 8500,
+    featured: false,
+    availability: 'under offer',
+    highlights: [
+      'Top-floor privacy with abundant natural daylight',
+      'Bespoke brushed-steel island kitchen with built-in appliances',
+      'Walkable to Indiranagar Metro & 100 Feet Road'
+    ],
+    nearby: [
+      { label: 'Indiranagar Metro Station', distance: '0.6 km' },
+      { label: '100 Feet Road Cafes', distance: '0.3 km' },
+      { label: 'Manipal Hospital', distance: '2.9 km' }
+    ],
+    amenities: ['Roof terrace', 'Lift', 'Covered parking', 'Power backup', 'High-speed fibre', '24x7 Security'],
+    description: 'A top-floor designer apartment in the heart of Indiranagar combining clean architectural lines, natural oak joinery, and bright open spaces suited for modern city living.\n\nAvailable immediately on a long-term lease, fully furnished with custom teak pieces, linen drapery, and a chef-grade kitchen.',
+    images: photoSet(['kitchen', 'living', 'bedroom', 'balcony', 'dining', 'bathroom'])
   },
   {
-    title: 'Riverside Cottage', location: 'Rishikesh, Uttarakhand', propertyType: 'independent house',
-    price: 9500000, bedrooms: 2, bathrooms: 2, area: 1150, featured: false,
-    amenities: ['River access', 'Yoga deck', 'Open kitchen'],
-    description: 'A compact two-bedroom cottage on a quiet bend of the river, with a timber yoga deck and an open kitchen.\n\nIt works well as a retreat or a long-stay rental.'
+    title: 'Verandah Suite, Colaba',
+    location: 'Colaba, Mumbai',
+    propertyType: 'apartment',
+    purpose: 'rent',
+    furnishing: 'furnished',
+    price: 210000,
+    deposit: 800000,
+    bedrooms: 2,
+    bathrooms: 2,
+    area: 1480,
+    floor: '6th of 7 floors',
+    parking: '1 dedicated open slot',
+    facing: 'West (Harbour light)',
+    propertyAge: 'Heritage restored · 2024',
+    maintenance: 10000,
+    featured: false,
+    availability: 'available',
+    highlights: [
+      'Restored heritage building steps from the seafront',
+      'Deep private balcony ideal for outdoor dining',
+      'Turnkey designer interiors ready to move in'
+    ],
+    nearby: [
+      { label: 'Gateway of India', distance: '0.8 km' },
+      { label: 'Kala Ghoda Art Precinct', distance: '1.3 km' },
+      { label: 'Bombay Presidency Hospital', distance: '1.9 km' }
+    ],
+    amenities: ['Balcony terrace', 'Heritage lift', 'Concierge', 'Furnished kitchen', 'AC in all rooms', 'Security'],
+    description: 'A serene two-bedroom heritage apartment on a quiet tree-lined lane in Colaba, pairing classic proportions with calm contemporary finishes.\n\nEnjoy morning light across the dining room, a spacious spa bathroom with fluted glass, and sunset views from the planted terrace balcony.',
+    images: photoSet(['balcony', 'bedroom', 'living', 'bathroom', 'dining', 'kitchen'])
   }
 ];
 
 const enquiries = [
-  { name: 'Aarav Mehta', email: 'aarav.mehta@example.com', phone: '9810012345', message: 'We would like to arrange a viewing this weekend. Is the property still available?', pick: 0 },
-  { name: 'Sana Kapoor', email: 'sana.kapoor@example.com', phone: '9899098990', message: 'Could you share the floor plan and the annual maintenance charges?', pick: 1 },
-  { name: 'Rohan Verma', email: 'rohan.verma@example.com', phone: '', message: 'I am interested in properties near Dehradun. Please send me similar listings.', pick: null }
+  { name: 'Aarav Mehta', email: 'aarav.mehta@example.com', phone: '9810012345', kind: 'viewing', preferredDate: '2026-12-27', preferredTime: '11:00 AM', message: 'We would like to arrange a viewing this weekend. Is the property still available?', pick: 0 },
+  { name: 'Sana Kapoor', email: 'sana.kapoor@example.com', phone: '9899098990', kind: 'enquiry', message: 'Could you share the floor plan and the annual maintenance charges?', pick: 1 },
+  { name: 'Rohan Verma', email: 'rohan.verma@example.com', phone: '9822011223', kind: 'enquiry', message: 'I am interested in properties near Dehradun. Please send me similar listings.', pick: null }
 ];
 
 async function removeDemo() {
@@ -95,17 +239,22 @@ async function run() {
   if (process.argv[2] === 'remove') return;
 
   const created = [];
-  for (let i = 0; i < properties.length; i++) {
-    const rentPrices = { 4: 150000, 5: 85000 };
-    created.push(await Property.create({ ...properties[i], purpose: i >= 4 ? 'rent' : 'sale', price: rentPrices[i] || properties[i].price, images: images(i), published: true }));
+  for (const item of properties) {
+    created.push(await Property.create({ ...item, published: true }));
   }
   for (const e of enquiries) {
     await Enquiry.create({
-      name: e.name, email: e.email, phone: e.phone, message: e.message,
+      name: e.name,
+      email: e.email,
+      phone: e.phone,
+      kind: e.kind || 'enquiry',
+      preferredDate: e.preferredDate || '',
+      preferredTime: e.preferredTime || '',
+      message: e.message,
       property: e.pick === null ? null : created[e.pick]._id
     });
   }
-  console.log(`Added ${created.length} published demo properties and ${enquiries.length} demo enquiries.`);
+  console.log(`Added ${created.length} published demo properties (6-7 photos each) and ${enquiries.length} demo enquiries.`);
 }
 
 run()

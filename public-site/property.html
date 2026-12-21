@@ -1,23 +1,447 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Property | Living Space</title><link rel="stylesheet" href="/css/style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Explore full photography, room details, specifications, amenities, and viewing options for this residence on Living Space.">
+  <title>Property Details | Living Space</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
 <body>
-<nav id="nav"></nav>
-<footer id="foot"></footer>
-<script src="/js/common.js"></script>
-<script>
-const id=new URLSearchParams(location.search).get('id');
-fetch('/api/properties/'+encodeURIComponent(id)).then(r=>r.ok?r.json():Promise.reject()).then(p=>{
-  document.title=p.title+' | Living Space';
-  const imgs=p.images||[];
-  const gallery=imgs.length?`<div class="main" id="big" style="background-image:url('${esc(imgs[0].url)}')"></div><div class="thumbs">${imgs.map((i,n)=>`<div data-u="${esc(i.url)}" class="${n?'':'on'}" style="background-image:url('${esc(i.url)}')"></div>`).join('')}</div>`:'<div class="main"></div>';
-  $('#main').innerHTML=`<div>${gallery}</div><div><div class="meta"><span>${esc(p.location)}</span><span>${esc(p.propertyType)}</span><span>${esc(p.availability)}</span></div><h1>${esc(p.title)}</h1><div class="price" style="font-size:22px">${money(p)}</div>
-  <div class="facts"><div><b>${p.bedrooms}</b><span>Bedrooms</span></div><div><b>${p.bathrooms}</b><span>Bathrooms</span></div><div><b>${p.area} sq ft</b><span>Area</span></div><div><b>${esc(p.propertyType)}</b><span>Type</span></div></div>
-  <p style="white-space:pre-line">${esc(p.description)}</p>
-  ${p.amenities&&p.amenities.length?`<h3 style="font-size:26px;margin-top:26px">Amenities</h3><div class="am">${p.amenities.map(a=>`<span>${esc(a)}</span>`).join('')}</div>`:''}
-  <h3 style="font-size:26px;margin:26px 0 12px">Enquire about this property</h3>
-  <form class="enq" id="enq"><input name="name" placeholder="Your name" required maxlength="100"><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone number" maxlength="30"><textarea name="message" rows="4" required maxlength="2000">I would like to know more about ${esc(p.title)}.</textarea><button class="btn">Send enquiry</button><div class="msg" role="status"></div></form></div>`;
-  document.querySelectorAll('.thumbs div').forEach(t=>t.onclick=()=>{$('#big').style.backgroundImage=`url('${t.dataset.u}')`;document.querySelectorAll('.thumbs div').forEach(x=>x.classList.remove('on'));t.classList.add('on')});
-  bindEnquiry($('#enq'),()=>p._id);
-}).catch(()=>{$('#main').innerHTML='<p class="empty">This property is no longer available. <a href="/#listings"><u>Back to all properties</u></a></p>'});
-</script></body></html>
+  <nav id="nav"></nav>
+
+  <main class="pd-wrap" id="main">
+    <div class="skeleton" style="min-height:460px;margin-bottom:32px"></div>
+  </main>
+
+  <!-- Fullscreen Multi-Photo Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Property photo gallery">
+    <div class="lb-top">
+      <div class="lb-filters" id="lbFilters"></div>
+      <div style="display:flex;align-items:center;gap:14px">
+        <span id="lbCounter" style="font-size:14px;color:#cfd6c6">1 / 1</span>
+        <button type="button" class="lb-close" id="lbClose" aria-label="Close gallery">&times;</button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <button type="button" class="lb-arrow prev" id="lbPrev" aria-label="Previous photo">&lsaquo;</button>
+      <img id="lbImg" src="" alt="">
+      <button type="button" class="lb-arrow next" id="lbNext" aria-label="Next photo">&rsaquo;</button>
+    </div>
+    <div class="lb-caption" id="lbCap"></div>
+    <div class="lb-thumbs" id="lbThumbs"></div>
+  </div>
+
+  <footer id="foot"></footer>
+  <script src="/js/common.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get('id');
+    let allImages = [];
+    let filteredImages = [];
+    let activeCat = 'all';
+    let lbIndex = 0;
+
+    function openLightbox(index = 0, category = 'all') {
+      activeCat = category;
+      applyLightboxFilter(index);
+      $('#lightbox').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeLightbox() {
+      $('#lightbox').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    function applyLightboxFilter(startIndex = 0) {
+      filteredImages = activeCat === 'all'
+        ? allImages
+        : allImages.filter((img) => (img.category || 'other') === activeCat);
+      if (!filteredImages.length) filteredImages = allImages;
+      lbIndex = Math.max(0, Math.min(startIndex, filteredImages.length - 1));
+
+      const cats = ['all', ...new Set(allImages.map((i) => i.category || 'other').filter(Boolean))];
+      $('#lbFilters').innerHTML = cats.length > 2
+        ? cats.map((c) => `<button type="button" data-cat="${esc(c)}" class="${c === activeCat ? 'on' : ''}">${esc(c === 'all' ? `All (${allImages.length})` : c)}</button>`).join('')
+        : '';
+
+      $('#lbThumbs').innerHTML = filteredImages
+        .map((img, i) => `<button type="button" data-i="${i}" class="${i === lbIndex ? 'on' : ''}"><img src="${esc(img.url)}" alt="${esc(img.caption || '')}"></button>`)
+        .join('');
+
+      updateLightboxStage();
+    }
+
+    function updateLightboxStage() {
+      const img = filteredImages[lbIndex];
+      if (!img) return;
+      $('#lbImg').src = img.url;
+      $('#lbImg').alt = img.caption || 'Property photograph';
+      $('#lbCounter').textContent = `${lbIndex + 1} / ${filteredImages.length}`;
+      const catLabel = img.category && img.category !== 'other' ? `[${cap(img.category)}] ` : '';
+      $('#lbCap').textContent = catLabel + (img.caption || 'Residence photograph');
+      $$('#lbThumbs button').forEach((btn, i) => btn.classList.toggle('on', i === lbIndex));
+      const activeThumb = $(`#lbThumbs button[data-i="${lbIndex}"]`);
+      if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+
+    $('#lbClose').onclick = closeLightbox;
+    $('#lbPrev').onclick = () => { lbIndex = (lbIndex - 1 + filteredImages.length) % filteredImages.length; updateLightboxStage(); };
+    $('#lbNext').onclick = () => { lbIndex = (lbIndex + 1) % filteredImages.length; updateLightboxStage(); };
+    $('#lbThumbs').onclick = (e) => {
+      const b = e.target.closest('button[data-i]');
+      if (b) { lbIndex = Number(b.dataset.i); updateLightboxStage(); }
+    };
+    $('#lbFilters').onclick = (e) => {
+      const b = e.target.closest('button[data-cat]');
+      if (b) { activeCat = b.dataset.cat; applyLightboxFilter(0); }
+    };
+    document.addEventListener('keydown', (e) => {
+      if (!$('#lightbox').classList.contains('open')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') $('#lbPrev').click();
+      if (e.key === 'ArrowRight') $('#lbNext').click();
+    });
+
+    function buildEmiCalculator(price) {
+      return `<section class="pd-block">
+        <h2>Estimate monthly EMI</h2>
+        <div class="emi-box">
+          <div class="emi-grid">
+            <div class="emi-controls">
+              <div class="emi-control">
+                <label><span>Down payment</span><b id="emiDpLbl">20%</b></label>
+                <input type="range" id="emiDp" min="10" max="70" step="5" value="20">
+              </div>
+              <div class="emi-control">
+                <label><span>Interest rate (p.a.)</span><b id="emiRateLbl">8.75%</b></label>
+                <input type="range" id="emiRate" min="6.5" max="13" step="0.05" value="8.75">
+              </div>
+              <div class="emi-control">
+                <label><span>Loan tenure</span><b id="emiYrsLbl">20 years</b></label>
+                <input type="range" id="emiYrs" min="5" max="30" step="1" value="20">
+              </div>
+            </div>
+            <div class="emi-result">
+              <span style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--stone)">Estimated Monthly EMI</span>
+              <div class="emi-monthly" id="emiMonthly">—</div>
+              <div class="emi-bar"><div class="prin" id="emiPrinBar" style="width:55%"></div><div class="intr" id="emiIntrBar" style="width:45%"></div></div>
+              <div class="emi-breakdown">
+                <div><span style="color:var(--stone)">Loan amount</span><b id="emiLoan">—</b></div>
+                <div><span style="color:var(--stone)">Total interest</span><b id="emiInt">—</b></div>
+                <div><span style="color:var(--stone)">Total payable</span><b id="emiTot">—</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>`;
+    }
+
+    function wireEmi(price) {
+      const dpEl = $('#emiDp'), rateEl = $('#emiRate'), yrsEl = $('#emiYrs');
+      if (!dpEl) return;
+      function calc() {
+        const dp = Number(dpEl.value);
+        const rate = Number(rateEl.value);
+        const yrs = Number(yrsEl.value);
+        const loan = price * (1 - dp / 100);
+        const r = rate / 12 / 100;
+        const n = yrs * 12;
+        const emi = r > 0 ? (loan * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1) : loan / n;
+        const total = emi * n;
+        const interest = total - loan;
+        $('#emiDpLbl').textContent = `${dp}% (${inr(price - loan)})`;
+        $('#emiRateLbl').textContent = `${rate.toFixed(2)}%`;
+        $('#emiYrsLbl').textContent = `${yrs} years`;
+        $('#emiMonthly').textContent = inr(Math.round(emi));
+        $('#emiLoan').textContent = inr(Math.round(loan));
+        $('#emiInt').textContent = inr(Math.round(interest));
+        $('#emiTot').textContent = inr(Math.round(total));
+        const pPct = total > 0 ? Math.round((loan / total) * 100) : 50;
+        $('#emiPrinBar').style.width = pPct + '%';
+        $('#emiIntrBar').style.width = (100 - pPct) + '%';
+      }
+      [dpEl, rateEl, yrsEl].forEach((el) => el.addEventListener('input', calc));
+      calc();
+    }
+
+    async function loadProperty() {
+      if (!id) {
+        $('#main').innerHTML = '<p class="empty">No property selected. <a href="/listings.html"><u>Browse all listings</u></a></p>';
+        return;
+      }
+
+      try {
+        const r = await fetch('/api/properties/' + encodeURIComponent(id));
+        if (!r.ok) throw new Error('Not found');
+        const p = await r.json();
+
+        document.title = `${p.title} | Living Space`;
+        allImages = Array.isArray(p.images) && p.images.length
+          ? p.images
+          : [{ url: '/images/living-room.jpg', caption: p.title, category: 'living' }];
+
+        const saved = isSaved(p._id);
+        const city = p.location.split(',')[0].trim();
+        const ppsf = pricePerSqft(p);
+
+        // Mosaic layout class based on count
+        const showCount = Math.min(allImages.length, 5);
+        const mosaicClass = showCount === 1 ? 'single' : showCount === 2 ? 'duo' : showCount === 3 ? 'trio' : '';
+        const mosaicHtml = `<div class="mosaic ${mosaicClass}">
+          ${allImages
+            .slice(0, showCount)
+            .map(
+              (img, idx) => `<button type="button" class="mosaic-item" data-open-lb="${idx}" aria-label="View ${esc(img.caption || `photo ${idx + 1}`)}">
+                <img src="${esc(img.url)}" alt="${esc(img.caption || p.title)}">
+                ${img.caption ? `<span class="mosaic-cap">${esc(img.caption)}</span>` : ''}
+              </button>`
+            )
+            .join('')}
+          <button type="button" class="view-all-photos" data-open-lb="0">${ICON.grid} View all ${allImages.length} photos</button>
+        </div>`;
+
+        // Specification rows
+        const specs = [
+          ['Property type', cap(p.propertyType)],
+          ['Purpose', p.purpose === 'rent' ? 'For rent' : 'For sale'],
+          ['Availability', cap(p.availability)],
+          ['Furnishing', cap(p.furnishing || 'unfurnished')],
+          p.floor ? ['Floor', p.floor] : null,
+          p.facing ? ['Facing / light', p.facing] : null,
+          p.parking ? ['Parking', p.parking] : null,
+          p.propertyAge ? ['Age / status', p.propertyAge] : null,
+          p.maintenance ? ['Maintenance', `${inr(p.maintenance)} / month`] : null,
+          p.deposit ? ['Security deposit', inr(p.deposit)] : null,
+          p.reraId ? ['RERA ID', p.reraId] : null
+        ].filter(Boolean);
+
+        const photoGridHtml = allImages.length > 1
+          ? `<section class="pd-block">
+              <h2>Inside this home (${allImages.length} photographs)</h2>
+              <div class="pd-photo-grid">
+                ${allImages
+                  .map(
+                    (img, i) => `<button type="button" class="pd-photo-tile" data-open-lb="${i}">
+                      <img src="${esc(img.url)}" alt="${esc(img.caption || p.title)}" loading="lazy">
+                      <div>${esc(img.caption || cap(img.category || `Photo ${i + 1}`))}</div>
+                    </button>`
+                  )
+                  .join('')}
+              </div>
+            </section>`
+          : '';
+
+        const highlightsHtml = Array.isArray(p.highlights) && p.highlights.length
+          ? `<section class="pd-block">
+              <h2>Key highlights</h2>
+              <ul class="highlights-list">${p.highlights.map((h) => `<li>${ICON.check}<span>${esc(h)}</span></li>`).join('')}</ul>
+            </section>`
+          : '';
+
+        const amenitiesHtml = Array.isArray(p.amenities) && p.amenities.length
+          ? `<section class="pd-block">
+              <h2>Amenities &amp; features</h2>
+              <div class="am-grid">${p.amenities.map((a) => `<div class="am-item">${ICON.check}<span>${esc(a)}</span></div>`).join('')}</div>
+            </section>`
+          : '';
+
+        const nearbyHtml = Array.isArray(p.nearby) && p.nearby.length
+          ? `<section class="pd-block">
+              <h2>Neighbourhood &amp; connectivity</h2>
+              <div class="nearby-list">${p.nearby.map((n) => `<div class="nearby-row"><span>${esc(n.label)}</span><span>${esc(n.distance || '')}</span></div>`).join('')}</div>
+            </section>`
+          : '';
+
+        const mediaLinksHtml = p.floorPlanUrl || p.videoUrl
+          ? `<section class="pd-block">
+              <h2>Plans &amp; tours</h2>
+              <div style="display:flex;gap:12px;flex-wrap:wrap">
+                ${p.floorPlanUrl ? `<a class="btn outline sm" href="${esc(p.floorPlanUrl)}" target="_blank" rel="noopener">View floor plan</a>` : ''}
+                ${p.videoUrl ? `<a class="btn outline sm" href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Watch video walkthrough</a>` : ''}
+              </div>
+            </section>`
+          : '';
+
+        $('#main').innerHTML = `
+          <div class="pd-topbar">
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+              <a href="/">Home</a><span>/</span>
+              <a href="/listings.html?purpose=${esc(p.purpose)}">${p.purpose === 'rent' ? 'For rent' : 'For sale'}</a><span>/</span>
+              <a href="/listings.html?location=${encodeURIComponent(city)}">${esc(city)}</a><span>/</span>
+              <span style="color:var(--ink)">${esc(p.title)}</span>
+            </nav>
+            <div class="pd-actions">
+              <button type="button" class="btn outline sm ${saved ? 'saved' : ''}" data-save="${esc(p._id)}">${ICON.heart} <span>${saved ? 'Saved' : 'Save'}</span></button>
+              <button type="button" class="btn outline sm" id="shareBtn">${ICON.share} Share</button>
+            </div>
+          </div>
+
+          ${mosaicHtml}
+
+          <div class="pd-grid">
+            <div>
+              <header class="pd-header">
+                <div class="pd-tags">
+                  <span class="badge ${p.purpose === 'rent' ? 'dark' : ''}">${p.purpose === 'rent' ? 'For rent' : 'For sale'}</span>
+                  ${statusBadge(p)}
+                  <span class="badge">${esc(cap(p.propertyType))}</span>
+                  ${p.furnishing ? `<span class="badge">${esc(cap(p.furnishing))}</span>` : ''}
+                </div>
+                <h1>${esc(p.title)}</h1>
+                <div class="pd-location">${ICON.pin}<span>${esc(p.location)}</span></div>
+              </header>
+
+              <div class="pd-facts">
+                <div class="pd-fact"><b>${p.bedrooms || '—'}</b><span>Bedrooms</span></div>
+                <div class="pd-fact"><b>${p.bathrooms || '—'}</b><span>Bathrooms</span></div>
+                <div class="pd-fact"><b>${p.area ? Number(p.area).toLocaleString('en-IN') + ' sq ft' : '—'}</b><span>Area</span></div>
+                <div class="pd-fact"><b>${ppsf || (p.deposit ? inr(p.deposit) : '—')}</b><span>${ppsf ? 'Price / sq ft' : 'Deposit'}</span></div>
+              </div>
+
+              <section class="pd-block">
+                <h2>About this residence</h2>
+                <p class="pd-desc">${esc(p.description || 'Detailed architectural description available upon enquiry.')}</p>
+              </section>
+
+              ${highlightsHtml}
+              ${photoGridHtml}
+
+              <section class="pd-block">
+                <h2>Property specifications</h2>
+                <div class="spec-table">${specs.map(([k, v]) => `<div class="spec-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+              </section>
+
+              ${amenitiesHtml}
+              ${nearbyHtml}
+              ${mediaLinksHtml}
+              ${p.purpose === 'sale' ? buildEmiCalculator(p.price) : ''}
+            </div>
+
+            <aside class="pd-sidebar">
+              <div class="pd-price">${money(p)}</div>
+              <div class="pd-price-sub">
+                ${ppsf ? `${ppsf}` : ''}
+                ${p.maintenance ? `${ppsf ? ' &middot; ' : ''}Maintenance ${inr(p.maintenance)}/mo` : ''}
+                ${p.deposit ? `${p.maintenance ? ' &middot; ' : ''}Deposit ${inr(p.deposit)}` : ''}
+                ${!ppsf && !p.maintenance && !p.deposit ? `Status: ${cap(p.availability)}` : ''}
+              </div>
+
+              <div class="enq-tabs">
+                <button type="button" class="on" data-mode="enquiry">Send enquiry</button>
+                <button type="button" data-mode="viewing">Book a viewing</button>
+              </div>
+
+              <form class="enq bare" id="enq">
+                <input type="hidden" name="kind" id="enqKind" value="enquiry">
+                <div id="viewingFields" class="field-row hide">
+                  <div class="field">
+                    <label for="vDate">Preferred date</label>
+                    <input id="vDate" name="preferredDate" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="vTime">Time slot</label>
+                    <select id="vTime" name="preferredTime">
+                      <option value="10:00 AM">10:00 AM</option>
+                      <option value="11:30 AM">11:30 AM</option>
+                      <option value="02:30 PM">2:30 PM</option>
+                      <option value="04:30 PM">4:30 PM</option>
+                      <option value="06:00 PM">6:00 PM</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="pName">Your name</label>
+                  <input id="pName" name="name" placeholder="Full name" required maxlength="100">
+                </div>
+                <div class="field">
+                  <label for="pEmail">Email</label>
+                  <input id="pEmail" name="email" type="email" placeholder="you@example.com" required>
+                </div>
+                <div class="field">
+                  <label for="pPhone">Phone</label>
+                  <input id="pPhone" name="phone" placeholder="+91 98XXX XXXXX" maxlength="30">
+                </div>
+                <div class="field">
+                  <label for="pMsg">Message</label>
+                  <textarea id="pMsg" name="message" rows="3" required maxlength="2000">I would like to know more about ${esc(p.title)}.</textarea>
+                </div>
+                <button class="btn" type="submit" id="enqSubmit">Send enquiry</button>
+                <div class="msg" role="status"></div>
+              </form>
+              ${p.reraId ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--sand);font-size:12px;color:var(--stone)">RERA Reg: <b style="color:var(--ink)">${esc(p.reraId)}</b></div>` : ''}
+            </aside>
+          </div>
+
+          <section style="margin-top:72px;padding-top:48px;border-top:1px solid var(--line)" id="similarSection" class="hide">
+            <div class="section-head">
+              <div>
+                <div class="section-eyebrow">Keep Exploring</div>
+                <h2>Similar homes</h2>
+              </div>
+              <a class="btn outline sm" href="/listings.html">View all</a>
+            </div>
+            <div class="grid" id="similarGrid"></div>
+          </section>
+        `;
+
+        // Open lightbox triggers
+        $$('[data-open-lb]').forEach((el) => {
+          el.onclick = () => openLightbox(Number(el.dataset.openLb) || 0, 'all');
+        });
+
+        // Share link
+        $('#shareBtn').onclick = async () => {
+          const url = location.href;
+          try {
+            if (navigator.share) await navigator.share({ title: p.title, url });
+            else { await navigator.clipboard.writeText(url); toast('Link copied to clipboard'); }
+          } catch {
+            toast('Link ready to share from the address bar');
+          }
+        };
+
+        // Enquiry vs Viewing tab toggle
+        $$('.enq-tabs button').forEach((b) => {
+          b.onclick = () => {
+            const mode = b.dataset.mode;
+            $$('.enq-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+            $('#enqKind').value = mode;
+            $('#viewingFields').classList.toggle('hide', mode !== 'viewing');
+            $('#enqSubmit').textContent = mode === 'viewing' ? 'Request viewing' : 'Send enquiry';
+            $('#pMsg').value = mode === 'viewing'
+              ? `I would like to schedule a viewing for ${p.title}.`
+              : `I would like to know more about ${p.title}.`;
+          };
+        });
+
+        bindEnquiry($('#enq'), () => ({ property: p._id, kind: $('#enqKind').value }));
+        if (p.purpose === 'sale') wireEmi(p.price);
+
+        // Load similar homes
+        fetch('/api/properties/' + encodeURIComponent(p._id) + '/similar')
+          .then((res) => (res.ok ? res.json() : []))
+          .then((sim) => {
+            if (Array.isArray(sim) && sim.length) {
+              $('#similarSection').classList.remove('hide');
+              $('#similarGrid').innerHTML = sim.map(card).join('');
+            }
+          })
+          .catch(() => {});
+      } catch {
+        $('#main').innerHTML = '<p class="empty">This property is no longer available. <a href="/listings.html"><u>Back to all properties</u></a></p>';
+      }
+    }
+
+    document.addEventListener('livingspace:saved-change', (e) => {
+      if (String(e.detail?.id) === String(id)) {
+        const label = $('.pd-actions [data-save] span');
+        if (label) label.textContent = e.detail.saved ? 'Saved' : 'Save';
+      }
+    });
+
+    loadProperty();
+  </script>
+</body>
+</html>

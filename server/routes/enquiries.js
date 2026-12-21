@@ -11,12 +11,16 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
-// POST /api/enquiries  (public: visitors send enquiries)
+// POST /api/enquiries  (public: visitors send enquiries, viewing requests, or sell requests)
 router.post('/', async (req, res) => {
   const name = String(req.body.name || '').trim();
   const email = String(req.body.email || '').trim();
   const phone = String(req.body.phone || '').trim();
   const message = String(req.body.message || '').trim();
+  const allowedKinds = ['enquiry', 'viewing', 'sell'];
+  const kind = allowedKinds.includes(req.body.kind) ? req.body.kind : 'enquiry';
+  const preferredDate = String(req.body.preferredDate || '').trim().slice(0, 60);
+  const preferredTime = String(req.body.preferredTime || '').trim().slice(0, 40);
 
   if (!name || name.length > 100) return res.status(400).json({ error: 'Please enter your name' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email address' });
@@ -31,13 +35,13 @@ router.post('/', async (req, res) => {
     property = req.body.property;
   }
 
-  await Enquiry.create({ name, email, phone, message, property });
-  res.status(201).json({ message: 'Enquiry received' });
+  await Enquiry.create({ name, email, phone, message, kind, preferredDate, preferredTime, property });
+  res.status(201).json({ message: kind === 'viewing' ? 'Viewing request received' : 'Enquiry received' });
 });
 
 // Everything below is admin only
 router.get('/', requireAdmin, async (req, res) => {
-  const enquiries = await Enquiry.find().sort({ createdAt: -1 }).populate('property', 'title');
+  const enquiries = await Enquiry.find().sort({ createdAt: -1 }).populate('property', 'title location');
   res.json(enquiries);
 });
 
