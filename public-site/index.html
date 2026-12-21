@@ -1,42 +1,37 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Living Space</title><link rel="stylesheet" href="/css/style.css"></head>
+<title>Living Space | Homes to buy and rent</title><link rel="stylesheet" href="/css/style.css"></head>
 <body>
-<nav><a class="logo" href="/">Living Space</a><div><a href="#featured">Featured</a><a href="#listings">Properties</a><a href="#about">About</a><a href="#contact">Contact</a></div></nav>
-<header class="hero"><div class="t"><h1>Homes with a point of view.</h1><p>A considered collection of architect-designed apartments, villas and houses, chosen for light, proportion and place.</p><p><a class="btn" href="#listings">Browse properties</a></p></div><div class="pic"></div></header>
-<section id="featured"><h2>Featured</h2><div class="grid" id="feat"></div></section>
-<section id="listings" class="alt"><h2>All properties</h2>
-<div class="bar"><input id="q" placeholder="Search by name or place"><input id="loc" placeholder="Location">
-<select id="type"><option value="">Any type</option><option>apartment</option><option>villa</option><option>independent house</option><option>plot</option><option>commercial</option></select>
-<input id="min" type="number" min="0" placeholder="Min price (INR)"><input id="max" type="number" min="0" placeholder="Max price (INR)">
-<select id="sort"><option value="newest">Newest first</option><option value="price-asc">Price, low to high</option><option value="price-desc">Price, high to low</option></select></div>
-<div class="grid" id="list"></div></section>
-<section id="about"><div class="about"><h2>About Living Space</h2><p id="aboutText">Living Space brings together homes that are designed rather than merely built. Each property is visited, photographed and described in full, so you can judge a house by its light and proportions before you ever walk through the door.</p></div></section>
-<section id="contact" class="alt"><h2>Make an enquiry</h2>
+<nav id="nav"></nav>
+<header class="hero"><h1>Find a home that fits the way you live.</h1><p>Browse architect-designed homes to buy or rent, or list your own property with us.</p></header>
+<form class="search" id="sf">
+<div class="tabs"><button type="button" data-p="sale" class="on">Buy</button><button type="button" data-p="rent">Rent</button></div>
+<div class="sgrid"><input id="sl" placeholder="City or area, for example Mumbai"><select id="st"><option value="">Any property type</option><option>apartment</option><option>villa</option><option>independent house</option><option>plot</option><option>commercial</option></select>
+<select id="sb"><option value="">Any bedrooms</option><option value="1">1+ bedrooms</option><option value="2">2+ bedrooms</option><option value="3">3+ bedrooms</option><option value="4">4+ bedrooms</option></select><button class="btn">Search</button></div></form>
+<section><h2>Featured homes</h2><div class="grid" id="feat"></div></section>
+<section class="alt"><h2>Latest listings</h2><div class="grid" id="latest"></div><p style="margin-top:40px"><a class="btn" href="/listings.html">View all properties</a></p></section>
+<section><h2>Explore by city</h2><div class="tiles" id="tiles"></div></section>
+<section class="alt"><h2>Why Living Space</h2><div class="why"><div><h3>Curated homes</h3><p>Every listing is reviewed before it is published, so what you see is what you get.</p></div><div><h3>Clear details</h3><p>Prices, areas, amenities and photos, laid out plainly so you can compare with confidence.</p></div><div><h3>Direct support</h3><p>Send an enquiry from any property and our team follows up personally.</p></div></div></section>
+<section class="band"><div><h2>Selling or renting out your property?</h2><p>Tell us about it and we will get in touch to list it.</p></div><a class="btn light" href="/sell.html">List your property</a></section>
+<section id="contact"><h2>Make an enquiry</h2>
 <form class="enq" id="enq"><input name="name" placeholder="Your name" required maxlength="100"><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone number" maxlength="30">
 <select name="property" id="propSel"><option value="">General enquiry</option></select><textarea name="message" rows="5" placeholder="How can we help?" required maxlength="2000"></textarea>
 <button class="btn">Send enquiry</button><div class="msg" role="status"></div></form></section>
-<footer><span>Living Space</span><span>Architect-designed homes</span></footer>
+<footer id="foot"></footer>
 <script src="/js/common.js"></script>
 <script>
-const list=$('#list');let timer;
-async function load(){
-  const p=new URLSearchParams();
-  [['search','#q'],['location','#loc'],['type','#type'],['minPrice','#min'],['maxPrice','#max'],['sort','#sort']].forEach(([k,s])=>{const v=$(s).value.trim();if(v)p.set(k,v)});
-  try{
-    const r=await fetch('/api/properties?'+p);const d=await r.json();
-    list.innerHTML=d.length?d.map(card).join(''):'<p class="empty">No properties match these filters. Try widening your search.</p>';
-  }catch{list.innerHTML='<p class="empty">Could not load properties. Please refresh.</p>'}
-}
-document.querySelectorAll('.bar input').forEach(i=>i.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,300)}));
-document.querySelectorAll('.bar select').forEach(s=>s.addEventListener('change',load));
+let purpose='sale';
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{purpose=b.dataset.p;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b))});
+$('#sf').onsubmit=e=>{e.preventDefault();const p=new URLSearchParams({purpose});[['location','#sl'],['type','#st'],['bedrooms','#sb']].forEach(([k,s])=>{const v=$(s).value.trim();if(v)p.set(k,v)});location.href='/listings.html?'+p};
 (async()=>{
   try{
-    const f=await (await fetch('/api/properties?featured=true&limit=3')).json();
+    const [f,all]=await Promise.all([fetch('/api/properties?featured=true&limit=3').then(r=>r.json()),fetch('/api/properties?limit=100').then(r=>r.json())]);
     $('#feat').innerHTML=f.length?f.map(card).join(''):'<p class="empty">Featured homes will appear here soon.</p>';
-    const all=await (await fetch('/api/properties?limit=100')).json();
+    $('#latest').innerHTML=all.length?all.slice(0,6).map(card).join(''):'<p class="empty">New listings are coming soon.</p>';
+    const c={};all.forEach(p=>{const k=p.location.split(',')[0].trim();c[k]=(c[k]||0)+1});
+    $('#tiles').innerHTML=Object.entries(c).map(([k,n])=>`<a class="tile" href="/listings.html?location=${encodeURIComponent(k)}"><h3>${esc(k)}</h3><span>${n} ${n===1?'property':'properties'}</span></a>`).join('')||'<p class="empty">Cities will appear as listings are added.</p>';
     $('#propSel').innerHTML+=all.map(p=>`<option value="${esc(p._id)}">${esc(p.title)}</option>`).join('');
   }catch{}
 })();
-load();bindEnquiry($('#enq'));
+bindEnquiry($('#enq'));
 </script></body></html>

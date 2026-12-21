@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Properties | Living Space</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+<nav id="nav"></nav>
+<div class="head"><h1 id="h">All properties</h1><p class="meta" id="count"></p></div>
+<div class="lw">
+<aside class="side">
+<label>Looking to</label><select id="purpose"><option value="">Buy or rent</option><option value="sale">Buy</option><option value="rent">Rent</option></select>
+<label>Location</label><input id="location" placeholder="City or area">
+<label>Property type</label><select id="type"><option value="">Any</option><option>apartment</option><option>villa</option><option>independent house</option><option>plot</option><option>commercial</option></select>
+<div class="two"><div><label>Bedrooms</label><select id="bedrooms"><option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select></div>
+<div><label>Bathrooms</label><select id="bathrooms"><option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option></select></div></div>
+<label>Furnishing</label><select id="furnishing"><option value="">Any</option><option value="unfurnished">Unfurnished</option><option value="semi-furnished">Semi-furnished</option><option value="furnished">Furnished</option></select>
+<div class="two"><div><label>Min price</label><input id="minPrice" type="number" min="0" placeholder="INR"></div><div><label>Max price</label><input id="maxPrice" type="number" min="0" placeholder="INR"></div></div>
+<label>Sort by</label><select id="sort"><option value="newest">Newest first</option><option value="price-asc">Price, low to high</option><option value="price-desc">Price, high to low</option></select>
+</aside>
+<div><div class="grid" id="list"></div><div class="pager" id="pager"></div></div>
+</div>
+<footer id="foot"></footer>
+<script src="/js/common.js"></script>
+<script>
+const F=['purpose','location','type','bedrooms','bathrooms','furnishing','minPrice','maxPrice','sort'];
+const q=new URLSearchParams(location.search);
+F.forEach(k=>{if(q.get(k))$('#'+k).value=q.get(k)});
+const LIMIT=9;let page=1,timer;
+async function load(){
+  const p=new URLSearchParams();
+  F.forEach(k=>{const v=$('#'+k).value.trim();if(v)p.set(k,v)});
+  history.replaceState(null,'','?'+p);
+  p.set('page',page);p.set('limit',LIMIT);
+  const pu=$('#purpose').value;
+  $('#h').textContent=pu==='sale'?'Properties for sale':pu==='rent'?'Properties for rent':'All properties';
+  try{
+    const r=await fetch('/api/properties?'+p);
+    const total=Number(r.headers.get('X-Total-Count'))||0;
+    const d=await r.json();
+    $('#count').textContent=total+(total===1?' property found':' properties found');
+    $('#list').innerHTML=d.length?d.map(card).join(''):'<p class="empty">No properties match these filters. Try widening your search.</p>';
+    const pages=Math.ceil(total/LIMIT);
+    $('#pager').innerHTML=pages>1?Array.from({length:pages},(_,i)=>`<button data-n="${i+1}" class="${i+1===page?'on':''}">${i+1}</button>`).join(''):'';
+  }catch{$('#list').innerHTML='<p class="empty">Could not load properties. Please refresh.</p>'}
+}
+$('#pager').onclick=e=>{const n=e.target.dataset.n;if(n){page=Number(n);load();scrollTo({top:0,behavior:'smooth'})}};
+F.forEach(k=>{const el=$('#'+k);el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{page=1;clearTimeout(timer);timer=setTimeout(load,300)})});
+load();
+</script></body></html>

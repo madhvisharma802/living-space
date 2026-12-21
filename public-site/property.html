@@ -2,9 +2,8 @@
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Property | Living Space</title><link rel="stylesheet" href="/css/style.css"></head>
 <body>
-<nav><a class="logo" href="/">Living Space</a><div><a href="/#listings">All properties</a><a href="/#contact">Contact</a></div></nav>
-<main id="main" class="pd"><p class="empty">Loading property...</p></main>
-<footer><span>Living Space</span><span>Architect-designed homes</span></footer>
+<nav id="nav"></nav>
+<footer id="foot"></footer>
 <script src="/js/common.js"></script>
 <script>
 const id=new URLSearchParams(location.search).get('id');
@@ -12,7 +11,7 @@ fetch('/api/properties/'+encodeURIComponent(id)).then(r=>r.ok?r.json():Promise.r
   document.title=p.title+' | Living Space';
   const imgs=p.images||[];
   const gallery=imgs.length?`<div class="main" id="big" style="background-image:url('${esc(imgs[0].url)}')"></div><div class="thumbs">${imgs.map((i,n)=>`<div data-u="${esc(i.url)}" class="${n?'':'on'}" style="background-image:url('${esc(i.url)}')"></div>`).join('')}</div>`:'<div class="main"></div>';
-  $('#main').innerHTML=`<div>${gallery}</div><div><div class="meta"><span>${esc(p.location)}</span><span>${esc(p.propertyType)}</span><span>${esc(p.availability)}</span></div><h1>${esc(p.title)}</h1><div class="price" style="font-size:22px">${inr(p.price)}</div>
+  $('#main').innerHTML=`<div>${gallery}</div><div><div class="meta"><span>${esc(p.location)}</span><span>${esc(p.propertyType)}</span><span>${esc(p.availability)}</span></div><h1>${esc(p.title)}</h1><div class="price" style="font-size:22px">${money(p)}</div>
   <div class="facts"><div><b>${p.bedrooms}</b><span>Bedrooms</span></div><div><b>${p.bathrooms}</b><span>Bathrooms</span></div><div><b>${p.area} sq ft</b><span>Area</span></div><div><b>${esc(p.propertyType)}</b><span>Type</span></div></div>
   <p style="white-space:pre-line">${esc(p.description)}</p>
   ${p.amenities&&p.amenities.length?`<h3 style="font-size:26px;margin-top:26px">Amenities</h3><div class="am">${p.amenities.map(a=>`<span>${esc(a)}</span>`).join('')}</div>`:''}
