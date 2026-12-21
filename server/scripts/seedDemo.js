@@ -96,7 +96,8 @@ async function run() {
 
   const created = [];
   for (let i = 0; i < properties.length; i++) {
-    created.push(await Property.create({ ...properties[i], images: images(i), published: true }));
+    const rentPrices = { 4: 150000, 5: 85000 };
+    created.push(await Property.create({ ...properties[i], purpose: i >= 4 ? 'rent' : 'sale', price: rentPrices[i] || properties[i].price, images: images(i), published: true }));
   }
   for (const e of enquiries) {
     await Enquiry.create({
